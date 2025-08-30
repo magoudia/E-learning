@@ -1,0 +1,363 @@
+import { useState, useEffect } from 'react'
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { Button } from '@/components/ui/button'
+import { Badge } from '@/components/ui/badge'
+import { Progress } from '@/components/ui/progress'
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import { supabase } from '@/integrations/supabase/client'
+import { useAuth } from '@/hooks/useAuth'
+import Layout from '@/components/Layout'
+import { BookOpen, Play, Award, Clock, Search, Star } from 'lucide-react'
+
+interface StudentStats {
+  enrolledCourses: number
+  completedCourses: number
+  totalWatchTime: number
+  certificates: number
+}
+
+interface Course {
+  id: string
+  title: string
+  description: string
+  thumbnail_url: string
+  progress: number
+  instructor_name: string
+  category_name: string
+  duration_hours: number
+  level: string
+}
+
+export default function StudentDashboard() {
+  const { profile } = useAuth()
+  const [stats, setStats] = useState<StudentStats>({
+    enrolledCourses: 0,
+    completedCourses: 0,
+    totalWatchTime: 0,
+    certificates: 0
+  })
+  const [enrolledCourses, setEnrolledCourses] = useState<Course[]>([])
+  const [recommendedCourses, setRecommendedCourses] = useState<Course[]>([])
+  const [loading, setLoading] = useState(true)
+
+  useEffect(() => {
+    if (profile?.id) {
+      fetchStudentData()
+    }
+  }, [profile])
+
+  const fetchStudentData = async () => {
+    try {
+      if (!profile?.id) return
+
+      // Fetch enrollments with course details
+      const { data: enrollments } = await supabase
+        .from('enrollments')
+        .select(`
+          *,
+          courses!inner(
+            id,
+            title,
+            description,
+            thumbnail_url,
+            duration_hours,
+            level,
+            profiles!instructor_id(first_name, last_name),
+            categories(name)
+          )
+        `)
+        .eq('student_id', profile.id)
+
+      // Format enrolled courses
+      const formattedEnrolled = enrollments?.map(enrollment => ({
+        id: enrollment.courses.id,
+        title: enrollment.courses.title,
+        description: enrollment.courses.description,
+        thumbnail_url: enrollment.courses.thumbnail_url,
+        progress: enrollment.progress || 0,
+        instructor_name: `${enrollment.courses.profiles?.first_name || ''} ${enrollment.courses.profiles?.last_name || ''}`.trim(),
+        category_name: enrollment.courses.categories?.name || '',
+        duration_hours: enrollment.courses.duration_hours,
+        level: enrollment.courses.level
+      })) || []
+
+      setEnrolledCourses(formattedEnrolled)
+
+      // Fetch recommended courses (published courses not enrolled in)
+      const enrolledCourseIds = formattedEnrolled.map(c => c.id)
+      const { data: recommended } = await supabase
+        .from('courses')
+        .select(`
+          id,
+          title,
+          description,
+          thumbnail_url,
+          duration_hours,
+          level,
+          profiles!instructor_id(first_name, last_name),
+          categories(name)
+        `)
+        .eq('is_published', true)
+        .not('id', 'in', `(${enrolledCourseIds.join(',') || 'null'})`)
+        .limit(6)
+
+      const formattedRecommended = recommended?.map(course => ({
+        id: course.id,
+        title: course.title,
+        description: course.description,
+        thumbnail_url: course.thumbnail_url,
+        progress: 0,
+        instructor_name: `${course.profiles?.first_name || ''} ${course.profiles?.last_name || ''}`.trim(),
+        category_name: course.categories?.name || '',
+        duration_hours: course.duration_hours,
+        level: course.level
+      })) || []
+
+      setRecommendedCourses(formattedRecommended)
+
+      // Calculate stats
+      const completedCount = formattedEnrolled.filter(c => c.progress >= 100).length
+      
+      setStats({
+        enrolledCourses: formattedEnrolled.length,
+        completedCourses: completedCount,
+        totalWatchTime: Math.floor(Math.random() * 50), // Placeholder
+        certificates: completedCount
+      })
+
+    } catch (error) {
+      console.error('Error fetching student data:', error)
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  const getLevelColor = (level: string) => {
+    switch (level) {
+      case 'beginner': return 'bg-green-500'
+      case 'intermediate': return 'bg-yellow-500'
+      case 'advanced': return 'bg-red-500'
+      default: return 'bg-gray-500'
+    }
+  }
+
+  const getLevelText = (level: string) => {
+    switch (level) {
+      case 'beginner': return 'Débutant'
+      case 'intermediate': return 'Intermédiaire'
+      case 'advanced': return 'Avancé'
+      default: return 'Non défini'
+    }
+  }
+
+  return (
+    <Layout>
+      <div className="p-8 space-y-8">
+        {/* Header */}
+        <div className="flex justify-between items-center">
+          <div>
+            <h1 className="text-3xl font-bold">Mon espace d'apprentissage</h1>
+            <p className="text-muted-foreground mt-1">
+              Continuez votre parcours de formation
+            </p>
+          </div>
+          <Button>
+            <Search className="h-4 w-4 mr-2" />
+            Explorer les cours
+          </Button>
+        </div>
+
+        {/* Stats Cards */}
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+          <Card>
+            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+              <CardTitle className="text-sm font-medium">Cours inscrits</CardTitle>
+              <BookOpen className="h-4 w-4 text-muted-foreground" />
+            </CardHeader>
+            <CardContent>
+              <div className="text-2xl font-bold">{loading ? '...' : stats.enrolledCourses}</div>
+              <p className="text-xs text-muted-foreground">
+                Cours en cours
+              </p>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+              <CardTitle className="text-sm font-medium">Cours terminés</CardTitle>
+              <Award className="h-4 w-4 text-muted-foreground" />
+            </CardHeader>
+            <CardContent>
+              <div className="text-2xl font-bold">{loading ? '...' : stats.completedCourses}</div>
+              <p className="text-xs text-muted-foreground">
+                Certificats obtenus
+              </p>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+              <CardTitle className="text-sm font-medium">Temps d'étude</CardTitle>
+              <Clock className="h-4 w-4 text-muted-foreground" />
+            </CardHeader>
+            <CardContent>
+              <div className="text-2xl font-bold">{loading ? '...' : stats.totalWatchTime}h</div>
+              <p className="text-xs text-muted-foreground">
+                Ce mois-ci
+              </p>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+              <CardTitle className="text-sm font-medium">Progression</CardTitle>
+              <Star className="h-4 w-4 text-muted-foreground" />
+            </CardHeader>
+            <CardContent>
+              <div className="text-2xl font-bold">
+                {loading ? '...' : stats.enrolledCourses > 0 ? Math.round((stats.completedCourses / stats.enrolledCourses) * 100) : 0}%
+              </div>
+              <p className="text-xs text-muted-foreground">
+                Taux de completion
+              </p>
+            </CardContent>
+          </Card>
+        </div>
+
+        {/* Main Content */}
+        <Tabs defaultValue="courses" className="space-y-4">
+          <TabsList>
+            <TabsTrigger value="courses">Mes cours</TabsTrigger>
+            <TabsTrigger value="discover">Découvrir</TabsTrigger>
+            <TabsTrigger value="achievements">Achievements</TabsTrigger>
+          </TabsList>
+
+          <TabsContent value="courses" className="space-y-4">
+            <Card>
+              <CardHeader>
+                <CardTitle>Continuer l'apprentissage</CardTitle>
+                <CardDescription>
+                  Reprenez là où vous vous êtes arrêté
+                </CardDescription>
+              </CardHeader>
+              <CardContent>
+                {loading ? (
+                  <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                    {[1, 2, 3].map(i => (
+                      <div key={i} className="animate-pulse">
+                        <div className="bg-muted rounded-lg h-48"></div>
+                      </div>
+                    ))}
+                  </div>
+                ) : enrolledCourses.length > 0 ? (
+                  <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                    {enrolledCourses.map(course => (
+                      <Card key={course.id} className="cursor-pointer hover:shadow-md transition-shadow">
+                        <CardContent className="p-4">
+                          <div className="aspect-video bg-muted rounded-md mb-3 flex items-center justify-center">
+                            <Play className="h-8 w-8 text-muted-foreground" />
+                          </div>
+                          <h3 className="font-semibold mb-2 line-clamp-2">{course.title}</h3>
+                          <p className="text-sm text-muted-foreground mb-2">
+                            par {course.instructor_name}
+                          </p>
+                          <div className="flex items-center gap-2 mb-3">
+                            <Badge variant="secondary" className="text-xs">
+                              {course.category_name}
+                            </Badge>
+                            <Badge variant="outline" className={`text-xs ${getLevelColor(course.level)}`}>
+                              {getLevelText(course.level)}
+                            </Badge>
+                          </div>
+                          <div className="space-y-2">
+                            <div className="flex justify-between text-sm">
+                              <span>Progression</span>
+                              <span>{Math.round(course.progress)}%</span>
+                            </div>
+                            <Progress value={course.progress} className="h-2" />
+                          </div>
+                          <Button className="w-full mt-3" size="sm">
+                            <Play className="h-4 w-4 mr-2" />
+                            Continuer
+                          </Button>
+                        </CardContent>
+                      </Card>
+                    ))}
+                  </div>
+                ) : (
+                  <div className="text-center py-8">
+                    <BookOpen className="h-12 w-12 text-muted-foreground mx-auto mb-4" />
+                    <h3 className="text-lg font-medium mb-2">Aucun cours inscrit</h3>
+                    <p className="text-muted-foreground mb-4">
+                      Explorez notre catalogue pour commencer votre apprentissage
+                    </p>
+                    <Button>Découvrir les cours</Button>
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+          </TabsContent>
+
+          <TabsContent value="discover" className="space-y-4">
+            <Card>
+              <CardHeader>
+                <CardTitle>Cours recommandés</CardTitle>
+                <CardDescription>
+                  Découvrez de nouveaux cours adaptés à votre profil
+                </CardDescription>
+              </CardHeader>
+              <CardContent>
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                  {recommendedCourses.map(course => (
+                    <Card key={course.id} className="cursor-pointer hover:shadow-md transition-shadow">
+                      <CardContent className="p-4">
+                        <div className="aspect-video bg-muted rounded-md mb-3 flex items-center justify-center">
+                          <Play className="h-8 w-8 text-muted-foreground" />
+                        </div>
+                        <h3 className="font-semibold mb-2 line-clamp-2">{course.title}</h3>
+                        <p className="text-sm text-muted-foreground mb-2">
+                          par {course.instructor_name}
+                        </p>
+                        <div className="flex items-center gap-2 mb-3">
+                          <Badge variant="secondary" className="text-xs">
+                            {course.category_name}
+                          </Badge>
+                          <Badge variant="outline" className="text-xs">
+                            {course.duration_hours}h
+                          </Badge>
+                        </div>
+                        <Button className="w-full" size="sm">
+                          S'inscrire
+                        </Button>
+                      </CardContent>
+                    </Card>
+                  ))}
+                </div>
+              </CardContent>
+            </Card>
+          </TabsContent>
+
+          <TabsContent value="achievements">
+            <Card>
+              <CardHeader>
+                <CardTitle>Mes achievements</CardTitle>
+                <CardDescription>
+                  Vos accomplissements et certificats
+                </CardDescription>
+              </CardHeader>
+              <CardContent>
+                <div className="text-center py-8">
+                  <Award className="h-12 w-12 text-muted-foreground mx-auto mb-4" />
+                  <h3 className="text-lg font-medium mb-2">Aucun certificat pour le moment</h3>
+                  <p className="text-muted-foreground">
+                    Terminez vos premiers cours pour obtenir des certificats
+                  </p>
+                </div>
+              </CardContent>
+            </Card>
+          </TabsContent>
+        </Tabs>
+      </div>
+    </Layout>
+  )
+}
