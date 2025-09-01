@@ -21,6 +21,7 @@ import AdminCourses from "./pages/AdminCourses";
 import LessonQuizManage from "./pages/LessonQuizManage";
 import TakeQuiz from "./pages/TakeQuiz";
 import Profile from "./pages/Profile";
+import Checkout from "./pages/Checkout";
 
 const queryClient = new QueryClient();
 
@@ -48,6 +49,9 @@ const App = () => (
             <Route path="/lessons/:id/quiz" element={<LessonQuizManage />} />
             <Route path="/quiz/:id" element={<TakeQuiz />} />
             <Route path="/profile" element={<Profile />} />
+            <Route path="/checkout" element={<Checkout />} />
+            <Route path="/checkout/success" element={<Checkout success />} />
+            <Route path="/checkout/cancel" element={<Checkout cancel />} />
             {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
             <Route path="*" element={<NotFound />} />
           </Routes>

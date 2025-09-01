@@ -118,6 +118,12 @@ export default function CourseDetail() {
       return
     }
     if (!profile?.id || !course?.id) return
+    // Si le cours est payant, redirige vers le checkout (mode démo)
+    if (typeof course.price === 'number' && course.price > 0) {
+      navigate(`/checkout?courseId=${course.id}&price=${course.price}`)
+      return
+    }
+    // Sinon, inscription directe (cours gratuit)
     try {
       setEnrolling(true)
       const { error } = await supabase.from('enrollments').insert({
@@ -158,7 +164,7 @@ export default function CourseDetail() {
           </div>
           <div className="flex gap-2">
             {!isEnrolled ? (
-              <Button onClick={handleEnroll} disabled={enrolling}>{enrolling ? 'Inscription...' : "S'inscrire"}</Button>
+              <Button onClick={handleEnroll} disabled={enrolling}>{enrolling ? 'Inscription...' : (typeof course.price === 'number' && course.price > 0 ? 'Acheter' : "S'inscrire")}</Button>
             ) : (
               <Button asChild>
                 <Link to={`/me/courses`}>Continuer</Link>
