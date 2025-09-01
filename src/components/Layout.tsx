@@ -10,7 +10,7 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { useAuth } from '@/hooks/useAuth'
-import { GraduationCap, LogOut, Settings, User } from 'lucide-react'
+import { LogOut, Settings, User } from 'lucide-react'
 
 interface LayoutProps {
   children: ReactNode
@@ -42,11 +42,11 @@ export default function Layout({ children }: LayoutProps) {
       <header className="border-b bg-card">
         <div className="flex h-16 items-center px-4">
           <div className="flex items-center space-x-4">
-            <div className="bg-primary rounded-lg p-2">
-              <GraduationCap className="h-6 w-6 text-primary-foreground" />
-            </div>
+            <span className="logo-badge--brand animate-onload-up">
+              <img src="/logo.jpg" alt="IAI - Learning" className="brand-logo brand-logo--invert" />
+            </span>
             <div>
-              <h1 className="text-xl font-semibold">IAI Compétences</h1>
+              <h1 className="text-xl font-semibold text-brand-gradient">IAI - Learning</h1>
               <p className="text-xs text-muted-foreground">
                 {getRoleBadge(profile?.role || 'student')}
               </p>

@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react'
+import { Link, useNavigate } from 'react-router-dom'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
@@ -8,6 +9,7 @@ import { supabase } from '@/integrations/supabase/client'
 import { useAuth } from '@/hooks/useAuth'
 import Layout from '@/components/Layout'
 import { BookOpen, Play, Award, Clock, Search, Star } from 'lucide-react'
+import { useToast } from '@/hooks/use-toast'
 
 interface StudentStats {
   enrolledCourses: number
@@ -30,6 +32,8 @@ interface Course {
 
 export default function StudentDashboard() {
   const { profile } = useAuth()
+  const { toast } = useToast()
+  const navigate = useNavigate()
   const [stats, setStats] = useState<StudentStats>({
     enrolledCourses: 0,
     completedCourses: 0,
@@ -39,6 +43,7 @@ export default function StudentDashboard() {
   const [enrolledCourses, setEnrolledCourses] = useState<Course[]>([])
   const [recommendedCourses, setRecommendedCourses] = useState<Course[]>([])
   const [loading, setLoading] = useState(true)
+  const [enrollingId, setEnrollingId] = useState<string | null>(null)
 
   useEffect(() => {
     if (profile?.id) {
@@ -161,9 +166,11 @@ export default function StudentDashboard() {
               Continuez votre parcours de formation
             </p>
           </div>
-          <Button>
-            <Search className="h-4 w-4 mr-2" />
-            Explorer les cours
+          <Button asChild>
+            <Link to="/courses">
+              <Search className="h-4 w-4 mr-2" />
+              Explorer les cours
+            </Link>
           </Button>
         </div>
 
@@ -291,7 +298,9 @@ export default function StudentDashboard() {
                     <p className="text-muted-foreground mb-4">
                       Explorez notre catalogue pour commencer votre apprentissage
                     </p>
-                    <Button>Découvrir les cours</Button>
+                    <Button asChild>
+                      <Link to="/courses">Découvrir les cours</Link>
+                    </Button>
                   </div>
                 )}
               </CardContent>
@@ -309,12 +318,22 @@ export default function StudentDashboard() {
               <CardContent>
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
                   {recommendedCourses.map(course => (
-                    <Card key={course.id} className="cursor-pointer hover:shadow-md transition-shadow">
+                    <Card key={course.id} className="hover:shadow-md transition-shadow">
                       <CardContent className="p-4">
-                        <div className="aspect-video bg-muted rounded-md mb-3 flex items-center justify-center">
+                        <div
+                          className="aspect-video bg-muted rounded-md mb-3 flex items-center justify-center cursor-pointer"
+                          onClick={() => navigate(`/courses/${course.id}`)}
+                          role="button"
+                          aria-label={`Ouvrir le cours ${course.title}`}
+                        >
                           <Play className="h-8 w-8 text-muted-foreground" />
                         </div>
-                        <h3 className="font-semibold mb-2 line-clamp-2">{course.title}</h3>
+                        <h3
+                          className="font-semibold mb-2 line-clamp-2 cursor-pointer hover:underline"
+                          onClick={() => navigate(`/courses/${course.id}`)}
+                        >
+                          {course.title}
+                        </h3>
                         <p className="text-sm text-muted-foreground mb-2">
                           par {course.instructor_name}
                         </p>
@@ -326,8 +345,36 @@ export default function StudentDashboard() {
                             {course.duration_hours}h
                           </Badge>
                         </div>
-                        <Button className="w-full" size="sm">
-                          S'inscrire
+                        <Button
+                          className="w-full"
+                          size="sm"
+                          disabled={enrollingId === course.id}
+                          onClick={async () => {
+                            if (!profile?.id) {
+                              toast({ title: 'Connexion requise', description: 'Veuillez vous connecter pour vous inscrire à un cours.' })
+                              navigate('/auth')
+                              return
+                            }
+                            try {
+                              setEnrollingId(course.id)
+                              const { error } = await supabase.from('enrollments').insert({
+                                student_id: profile.id,
+                                course_id: course.id,
+                              })
+                              if (error) {
+                                toast({ title: 'Inscription impossible', description: error.message })
+                                return
+                              }
+                              toast({ title: 'Inscription réussie', description: 'Vous êtes inscrit à ce cours.' })
+                              navigate(`/courses/${course.id}`)
+                            } catch (e: any) {
+                              toast({ title: 'Erreur', description: e?.message || 'Une erreur est survenue.' })
+                            } finally {
+                              setEnrollingId(null)
+                            }
+                          }}
+                        >
+                          {enrollingId === course.id ? 'Inscription...' : "S'inscrire"}
                         </Button>
                       </CardContent>
                     </Card>

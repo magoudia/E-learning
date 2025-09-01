@@ -6,6 +6,7 @@ import { supabase } from '@/integrations/supabase/client'
 import { useAuth } from '@/hooks/useAuth'
 import Layout from '@/components/Layout'
 import { BookOpen, Users, Play, Plus, Edit, BarChart3 } from 'lucide-react'
+import { useNavigate } from 'react-router-dom'
 
 interface InstructorStats {
   myCourses: number
@@ -16,6 +17,7 @@ interface InstructorStats {
 
 export default function InstructorDashboard() {
   const { profile } = useAuth()
+  const navigate = useNavigate()
   const [stats, setStats] = useState<InstructorStats>({
     myCourses: 0,
     totalStudents: 0,
@@ -81,7 +83,7 @@ export default function InstructorDashboard() {
               Gérez vos cours et suivez vos étudiants
             </p>
           </div>
-          <Button>
+          <Button onClick={() => navigate('/courses/new')}>
             <Plus className="h-4 w-4 mr-2" />
             Créer un cours
           </Button>
@@ -193,7 +195,7 @@ export default function InstructorDashboard() {
                   </CardDescription>
                 </CardHeader>
                 <CardContent className="space-y-2">
-                  <Button className="w-full justify-start">
+                  <Button className="w-full justify-start" onClick={() => navigate('/courses/new')}>
                     <Plus className="h-4 w-4 mr-2" />
                     Créer un nouveau cours
                   </Button>

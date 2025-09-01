@@ -2,7 +2,7 @@ import { Navigate } from 'react-router-dom'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { useAuth } from '@/hooks/useAuth'
-import { GraduationCap, BookOpen, Users, Award, ArrowRight, Play, Star, Clock } from 'lucide-react'
+import { BookOpen, Users, Award, ArrowRight, Play, Star, Clock } from 'lucide-react'
 
 const Index = () => {
   const { user, loading } = useAuth()
@@ -26,11 +26,11 @@ const Index = () => {
       <header className="border-b bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60">
         <div className="container mx-auto px-4 py-4 flex justify-between items-center">
           <div className="flex items-center space-x-3">
-            <div className="bg-primary rounded-lg p-2">
-              <GraduationCap className="h-6 w-6 text-primary-foreground" />
-            </div>
+            <span className="logo-badge--brand">
+              <img src="/logo.jpg" alt="IAI - Learning" className="brand-logo brand-logo--invert" />
+            </span>
             <div>
-              <h1 className="text-xl font-bold">IAI Compétences</h1>
+              <h1 className="text-xl font-bold">IAI - Learning</h1>
               <p className="text-xs text-muted-foreground">Plateforme e-learning</p>
             </div>
           </div>
@@ -38,7 +38,7 @@ const Index = () => {
             <Button variant="outline" asChild>
               <a href="/auth">Connexion</a>
             </Button>
-            <Button asChild>
+            <Button className="bg-brand-gradient text-white soft-transition hover:opacity-90" asChild>
               <a href="/auth">Commencer</a>
             </Button>
           </div>
@@ -48,14 +48,14 @@ const Index = () => {
       {/* Hero Section */}
       <section className="container mx-auto px-4 py-20">
         <div className="text-center max-w-4xl mx-auto">
-          <h1 className="text-5xl md:text-6xl font-bold mb-6 bg-gradient-to-r from-primary to-primary-hover bg-clip-text text-transparent">
+          <h1 className="text-5xl md:text-6xl font-bold mb-6 text-brand-gradient">
             Développez vos compétences avec IAI
           </h1>
           <p className="text-xl text-muted-foreground mb-8 max-w-2xl mx-auto">
             Accédez à des cours de qualité, apprenez à votre rythme et obtenez des certifications reconnues dans votre domaine
           </p>
           <div className="flex flex-col sm:flex-row gap-4 justify-center">
-            <Button size="lg" className="text-lg px-8" asChild>
+            <Button size="lg" className="text-lg px-8 bg-brand-gradient text-white soft-transition hover:opacity-90" asChild>
               <a href="/auth">
                 Commencer gratuitement
                 <ArrowRight className="ml-2 h-5 w-5" />
@@ -173,13 +173,13 @@ const Index = () => {
         <div className="container mx-auto px-4 py-8">
           <div className="flex flex-col md:flex-row justify-between items-center">
             <div className="flex items-center space-x-3 mb-4 md:mb-0">
-              <div className="bg-primary rounded-lg p-2">
-                <GraduationCap className="h-5 w-5 text-primary-foreground" />
-              </div>
-              <span className="font-semibold">IAI Compétences</span>
+              <span className="logo-badge--brand">
+                <img src="/logo.jpg" alt="IAI - Learning" className="brand-logo brand-logo--invert" />
+              </span>
+              <span className="font-semibold">IAI - Learning</span>
             </div>
             <p className="text-sm text-muted-foreground">
-              © 2024 IAI Compétences. Tous droits réservés.
+              © 2024 IAI - Learning. Tous droits réservés.
             </p>
           </div>
         </div>

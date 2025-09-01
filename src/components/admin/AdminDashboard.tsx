@@ -2,11 +2,14 @@ import { useState, useEffect } from 'react'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
+import { Input } from '@/components/ui/input'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { supabase } from '@/integrations/supabase/client'
 import { useAuth } from '@/hooks/useAuth'
 import Layout from '@/components/Layout'
-import { Users, BookOpen, GraduationCap, TrendingUp, Plus, Settings, BarChart3 } from 'lucide-react'
+import { Users, BookOpen, GraduationCap, TrendingUp, Plus, Settings, BarChart3, Pencil, Trash2, Search as SearchIcon } from 'lucide-react'
+import { useNavigate, Link } from 'react-router-dom'
+import { useToast } from '@/hooks/use-toast'
 
 interface DashboardStats {
   totalUsers: number
@@ -17,6 +20,8 @@ interface DashboardStats {
 
 export default function AdminDashboard() {
   const { profile } = useAuth()
+  const navigate = useNavigate()
+  const { toast } = useToast()
   const [stats, setStats] = useState<DashboardStats>({
     totalUsers: 0,
     totalCourses: 0,
@@ -24,9 +29,14 @@ export default function AdminDashboard() {
     publishedCourses: 0
   })
   const [loading, setLoading] = useState(true)
+  const [courses, setCourses] = useState<any[]>([])
+  const [coursesLoading, setCoursesLoading] = useState(true)
+  const [q, setQ] = useState('')
+  const [deletingId, setDeletingId] = useState<string | null>(null)
 
   useEffect(() => {
     fetchStats()
+    fetchCourses()
   }, [])
 
   const fetchStats = async () => {
@@ -65,6 +75,46 @@ export default function AdminDashboard() {
     }
   }
 
+  const fetchCourses = async () => {
+    try {
+      setCoursesLoading(true)
+      const { data, error } = await supabase
+        .from('courses')
+        .select(`
+          id, title, description, thumbnail_url, is_published, instructor_id, duration_hours, category_id,
+          profiles!instructor_id(first_name, last_name),
+          categories(name)
+        `)
+        .order('created_at', { ascending: false } as any)
+      if (error) throw error
+      setCourses(data || [])
+    } catch (e: any) {
+      toast({ title: 'Erreur', description: e.message, variant: 'destructive' })
+    } finally {
+      setCoursesLoading(false)
+    }
+  }
+
+  const filteredCourses = courses.filter((c) => {
+    const t = `${c.title} ${c.description ?? ''} ${c.profiles?.first_name ?? ''} ${c.profiles?.last_name ?? ''} ${c.categories?.name ?? ''}`.toLowerCase()
+    return t.includes(q.toLowerCase())
+  })
+
+  const onDeleteCourse = async (id: string) => {
+    if (!confirm('Supprimer ce cours ? Cette action est irréversible.')) return
+    try {
+      setDeletingId(id)
+      const { error } = await supabase.from('courses').delete().eq('id', id)
+      if (error) throw error
+      setCourses((prev) => prev.filter((c) => c.id !== id))
+      toast({ title: 'Cours supprimé' })
+    } catch (e: any) {
+      toast({ title: 'Erreur', description: e.message, variant: 'destructive' })
+    } finally {
+      setDeletingId(null)
+    }
+  }
+
   return (
     <Layout>
       <div className="p-8 space-y-8">
@@ -77,7 +127,7 @@ export default function AdminDashboard() {
             </p>
           </div>
           <div className="flex gap-2">
-            <Button>
+            <Button onClick={() => navigate('/admin/courses/new')}>
               <Plus className="h-4 w-4 mr-2" />
               Nouveau cours
             </Button>
@@ -198,11 +248,11 @@ export default function AdminDashboard() {
                   </CardDescription>
                 </CardHeader>
                 <CardContent className="space-y-2">
-                  <Button className="w-full justify-start">
+                  <Button className="w-full justify-start" onClick={() => navigate('/admin/users')}>
                     <Users className="h-4 w-4 mr-2" />
                     Gérer les utilisateurs
                   </Button>
-                  <Button variant="outline" className="w-full justify-start">
+                  <Button variant="outline" className="w-full justify-start" onClick={() => navigate('/admin/courses/new')}>
                     <BookOpen className="h-4 w-4 mr-2" />
                     Créer un cours
                   </Button>
@@ -235,20 +285,86 @@ export default function AdminDashboard() {
             </Card>
           </TabsContent>
 
-          <TabsContent value="courses">
-            <Card>
-              <CardHeader>
-                <CardTitle>Gestion des cours</CardTitle>
-                <CardDescription>
-                  Gérez tous les cours de la plateforme
-                </CardDescription>
-              </CardHeader>
-              <CardContent>
-                <p className="text-muted-foreground">
-                  Interface de gestion des cours à implémenter...
-                </p>
-              </CardContent>
-            </Card>
+          <TabsContent value="courses" className="space-y-4">
+            <div className="flex items-center justify-between">
+              <div className="text-left">
+                <h2 className="text-xl font-semibold">Tous les cours</h2>
+                <p className="text-muted-foreground">Rechercher, modifier ou supprimer</p>
+              </div>
+              <Button asChild>
+                <Link to="/admin/courses/new"><Plus className="h-4 w-4 mr-2" /> Nouveau cours</Link>
+              </Button>
+            </div>
+
+            <div className="flex gap-2 items-center">
+              <div className="relative w-full max-w-md">
+                <SearchIcon className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                <Input
+                  placeholder="Rechercher par titre, formateur, catégorie..."
+                  className="pl-9"
+                  value={q}
+                  onChange={(e) => setQ(e.target.value)}
+                />
+              </div>
+              <Button variant="outline" onClick={fetchCourses}>Rafraîchir</Button>
+              <Button variant="outline" asChild>
+                <Link to="/admin/courses">Ouvrir en plein écran</Link>
+              </Button>
+            </div>
+
+            {coursesLoading ? (
+              <div>Chargement...</div>
+            ) : filteredCourses.length === 0 ? (
+              <Card>
+                <CardContent className="p-6 text-center text-muted-foreground">Aucun cours.</CardContent>
+              </Card>
+            ) : (
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                {filteredCourses.map((course) => (
+                  <Card key={course.id} className="overflow-hidden hover:shadow-md transition-shadow">
+                    <CardHeader className="space-y-2">
+                      <div className="flex items-center justify-between">
+                        <CardTitle className="line-clamp-1">{course.title}</CardTitle>
+                        <Badge variant={course.is_published ? 'default' : 'secondary'}>
+                          {course.is_published ? 'Publié' : 'Brouillon'}
+                        </Badge>
+                      </div>
+                      <div className="text-sm text-muted-foreground line-clamp-2">{course.description}</div>
+                    </CardHeader>
+                    <CardContent className="space-y-3">
+                      <div className="aspect-video bg-muted rounded-md overflow-hidden">
+                        {course.thumbnail_url ? (
+                          <img src={course.thumbnail_url} alt={course.title} className="w-full h-full object-cover" />
+                        ) : (
+                          <div className="w-full h-full flex items-center justify-center text-muted-foreground text-sm">Aucune image</div>
+                        )}
+                      </div>
+                      <div className="flex items-center justify-between text-sm text-muted-foreground">
+                        <span>
+                          {course.profiles ? `${course.profiles.first_name ?? ''} ${course.profiles.last_name ?? ''}`.trim() : '—'}
+                        </span>
+                        <span>{course.categories?.name ?? '—'}</span>
+                      </div>
+                      <div className="flex gap-2">
+                        <Button asChild variant="outline" className="flex-1">
+                          <Link to={`/courses/${course.id}/manage`}>
+                            <Pencil className="w-4 h-4 mr-2" /> Modifier
+                          </Link>
+                        </Button>
+                        <Button
+                          variant="destructive"
+                          className="flex-1"
+                          disabled={deletingId === course.id}
+                          onClick={() => onDeleteCourse(course.id)}
+                        >
+                          <Trash2 className="w-4 h-4 mr-2" /> {deletingId === course.id ? 'Suppression...' : 'Supprimer'}
+                        </Button>
+                      </div>
+                    </CardContent>
+                  </Card>
+                ))}
+              </div>
+            )}
           </TabsContent>
 
           <TabsContent value="analytics">
