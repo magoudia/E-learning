@@ -18,7 +18,7 @@ import { GripVertical } from 'lucide-react'
 interface Category { id: string; name: string }
 interface Instructor { id: string; email: string; first_name: string | null; last_name: string | null }
 interface Module { id: string; title: string; description: string | null; order_index: number; lessons: Lesson[] }
-interface Lesson { id: string; title: string; duration_minutes: number | null; order_index: number; video_url: string | null; is_free: boolean | null; content?: string | null }
+interface Lesson { id: string; title: string; duration_minutes: number | null; order_index: number; video_url: string | null; is_free: boolean | null; content?: string | null; pdf_url?: string | null }
 
 export default function CourseWizard() {
   const { profile, user } = useAuth()
@@ -68,6 +68,33 @@ export default function CourseWizard() {
 
       if (isInstructor && profile?.id) setInstructorId(profile.id)
     }
+    init()
+  }, [isInstructor, profile?.id])
+
+  const uploadPdf = async (lessonId: string, moduleId: string, file: File) => {
+    try {
+      setUploading(true)
+      const ext = file.name.split('.').pop()?.toLowerCase()
+      if (ext !== 'pdf') throw new Error('Veuillez sélectionner un fichier PDF (.pdf)')
+      const filename = `${crypto.randomUUID()}.${ext}`
+      const path = `pdfs/${filename}`
+      const { error } = await supabase.storage.from('lesson-files').upload(path, file, { upsert: false, contentType: 'application/pdf' })
+      if (error) throw error
+      const { data } = supabase.storage.from('lesson-files').getPublicUrl(path)
+      const url = data.publicUrl
+      const { error: upErr } = await supabase.from('lessons').update({ pdf_url: url } as any).eq('id', lessonId)
+      if (upErr) throw upErr
+      setModules(ms => ms.map(mm => mm.id !== moduleId ? mm : {
+        ...mm,
+        lessons: mm.lessons.map(ll => ll.id !== lessonId ? ll : { ...ll, pdf_url: url })
+      }))
+      toast({ title: 'PDF chargé' })
+    } catch (e: any) {
+      toast({ title: 'Erreur', description: e.message, variant: 'destructive' })
+    } finally {
+      setUploading(false)
+    }
+  }
 
   const saveCourseDetails = async () => {
     if (!courseId) {
@@ -96,8 +123,6 @@ export default function CourseWizard() {
       setSavingDetails(false)
     }
   }
-    init()
-  }, [isInstructor, profile?.id])
 
   // Drag & Drop helpers
   function SortableItem({ id, children }: { id: string; children: (drag: { attributes: any; listeners: any }) => React.ReactNode }) {
@@ -231,6 +256,23 @@ export default function CourseWizard() {
     }
   }
 
+  const addLesson = async (mid: string) => {
+    const title = prompt('Titre de la leçon ?')?.trim()
+    if (!title) return
+    const nextIndex = ((modules.find(m => m.id === mid)?.lessons.slice(-1)[0]?.order_index) ?? 0) + 1
+    const { data, error } = await supabase
+      .from('lessons')
+      .insert({ module_id: mid, title, order_index: nextIndex })
+      .select('id, title, duration_minutes, order_index, video_url, is_free, pdf_url')
+      .single()
+    if (error) return toast({ title: 'Erreur', description: error.message, variant: 'destructive' })
+    if (!data || typeof data !== 'object') {
+      return toast({ title: 'Erreur', description: 'Insertion de la leçon: données invalides retournées.', variant: 'destructive' })
+    }
+    const newLesson = data as Lesson
+    setModules(ms => ms.map(m => m.id === mid ? { ...m, lessons: [...m.lessons, { ...newLesson }] } : m))
+  }
+
   const addModule = async () => {
     if (!courseId) return
     const title = prompt('Titre du module ?')?.trim()
@@ -276,19 +318,6 @@ export default function CourseWizard() {
     copy[idx] = { ...b }
     copy[swapWith] = { ...a }
     setModules(copy)
-  }
-
-  const addLesson = async (mid: string) => {
-    const title = prompt('Titre de la leçon ?')?.trim()
-    if (!title) return
-    const nextIndex = ((modules.find(m => m.id === mid)?.lessons.slice(-1)[0]?.order_index) ?? 0) + 1
-    const { data, error } = await supabase
-      .from('lessons')
-      .insert({ module_id: mid, title, order_index: nextIndex })
-      .select('id, title, duration_minutes, order_index, video_url, is_free')
-      .single()
-    if (error) return toast({ title: 'Erreur', description: error.message, variant: 'destructive' })
-    setModules(ms => ms.map(m => m.id === mid ? { ...m, lessons: [...m.lessons, { ...data }] } : m))
   }
 
   const publishCourse = async () => {
@@ -484,20 +513,31 @@ export default function CourseWizard() {
                                               }} />
                                             </div>
                                             <div>
+                                              <Label>PDF URL</Label>
+                                              <Input value={l.pdf_url ?? ''} onChange={(e)=>{
+                                                const v = e.target.value
+                                                supabase.from('lessons').update({ pdf_url: v } as any).eq('id', l.id)
+                                                setModules(ms=>ms.map(mm=>mm.id!==m.id?mm:{...mm, lessons:mm.lessons.map(lll=>lll.id!==l.id?lll:{...lll, pdf_url:v})}))
+                                              }} />
+                                              <div className="mt-2">
+                                                <Input type="file" accept="application/pdf" onChange={(e)=>{ const f=e.target.files?.[0]; if (f) uploadPdf(l.id, m.id, f) }} />
+                                              </div>
+                                            </div>
+                                            <div>
                                               <Label>Contenu</Label>
                                               <Textarea defaultValue={l.content ?? ''} onBlur={(e)=>{
                                                 const v=(e.target as HTMLTextAreaElement).value
                                                 supabase.from('lessons').update({ content: v }).eq('id', l.id)
                                               }} />
                                             </div>
-                                            <div className="flex items-center gap-2 pt-6">
-                                              <Checkbox id={`free-${l.id}`} checked={!!l.is_free} onCheckedChange={(checked)=>{
-                                                const v = !!checked
-                                                supabase.from('lessons').update({ is_free: v }).eq('id', l.id)
-                                                setModules(ms=>ms.map(mm=>mm.id!==m.id?mm:{...mm, lessons:mm.lessons.map(lll=>lll.id!==l.id?lll:{...lll, is_free:v})}))
-                                              }} />
-                                              <Label htmlFor={`free-${l.id}`}>Leçon gratuite</Label>
-                                            </div>
+                                          </div>
+                                          <div className="flex items-center gap-2 pt-6">
+                                            <Checkbox id={`free-${l.id}`} checked={!!l.is_free} onCheckedChange={(checked)=>{
+                                              const v = !!checked
+                                              supabase.from('lessons').update({ is_free: v }).eq('id', l.id)
+                                              setModules(ms=>ms.map(mm=>mm.id!==m.id?mm:{...mm, lessons:mm.lessons.map(lll=>lll.id!==l.id?lll:{...lll, is_free:v})}))
+                                            }} />
+                                            <Label htmlFor={`free-${l.id}`}>Leçon gratuite</Label>
                                           </div>
                                         </div>
                                       )}
