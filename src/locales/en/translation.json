@@ -1,0 +1,10 @@
+{
+  "dashboard.title": "Dashboard",
+  "dashboard.welcome": "Welcome {{name}}",
+  "settings.title": "Settings",
+  "settings.language": "Language",
+  "settings.theme": "Theme",
+  "settings.notifications": "Email notifications",
+  "common.save": "Save",
+  "common.loading": "Loading..."
+}

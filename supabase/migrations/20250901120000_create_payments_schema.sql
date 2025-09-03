@@ -1,70 +1,96 @@
 -- Payments schema for Senegal (XOF) with Wave, Orange Money, and Card
 -- Tables: orders, payments, enrollments
--- RLS ensures users can see only their own orders/enrollments. Payments are server-only.
+-- RLS ensures users can see only their own orders/enrollments. Payments are server‑only.
 
+-- -------------------------------------------------
 -- ORDERS
-create table if not exists public.orders (
-  id uuid primary key default gen_random_uuid(),
-  user_id uuid not null references auth.users(id) on delete cascade,
-  course_id uuid not null references public.courses(id) on delete cascade,
-  amount integer not null check (amount > 0),
-  currency text not null default 'XOF',
-  status text not null default 'pending' check (status in ('pending','paid','failed')),
-  provider text,                 -- e.g., 'cinetpay'
-  provider_ref text unique,      -- provider reference/transaction id for idempotency
-  created_at timestamptz not null default now()
+-- -------------------------------------------------
+CREATE TABLE IF NOT EXISTS public.orders (
+  id         uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id    uuid NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
+  course_id  uuid NOT NULL REFERENCES public.courses(id) ON DELETE CASCADE,
+  amount     integer NOT NULL CHECK (amount > 0),
+  currency   text NOT NULL DEFAULT 'XOF',
+  status     text NOT NULL DEFAULT 'pending' CHECK (status IN ('pending','paid','failed')),
+  provider   text,                     -- e.g., 'cinetpay'
+  provider_ref text UNIQUE,            -- provider reference/transaction id for idempotency
+  created_at timestamptz NOT NULL DEFAULT now()
 );
 
-alter table public.orders enable row level security;
+ALTER TABLE public.orders ENABLE ROW LEVEL SECURITY;
 
 -- Users can view only their own orders
-create policy if not exists orders_select_own on public.orders
-  for select using (auth.uid() = user_id);
+DROP POLICY IF EXISTS orders_select_own ON public.orders;
+CREATE POLICY orders_select_own ON public.orders
+  FOR SELECT TO PUBLIC
+  USING ((SELECT auth.uid()) = user_id);
 
 -- Users can create an order only for themselves
-create policy if not exists orders_insert_own on public.orders
-  for insert with check (auth.uid() = user_id);
+DROP POLICY IF EXISTS orders_insert_own ON public.orders;
+CREATE POLICY orders_insert_own ON public.orders
+  FOR INSERT TO PUBLIC
+  WITH CHECK ((SELECT auth.uid()) = user_id);
 
--- No update/delete policy for clients; service role (webhook) bypasses RLS
-
--- PAYMENTS (server-side records from provider)
-create table if not exists public.payments (
-  id uuid primary key default gen_random_uuid(),
-  order_id uuid not null references public.orders(id) on delete cascade,
-  method text not null check (method in ('wave','om','card')),
-  provider_status text,
-  provider_txid text unique,     -- provider transaction id for idempotency
-  raw_payload jsonb,
-  created_at timestamptz not null default now()
+-- -------------------------------------------------
+-- PAYMENTS (server‑side records from provider)
+-- -------------------------------------------------
+CREATE TABLE IF NOT EXISTS public.payments (
+  id               uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  order_id         uuid NOT NULL REFERENCES public.orders(id) ON DELETE CASCADE,
+  method           text NOT NULL CHECK (method IN ('wave','om','card')),
+  provider_status  text,
+  provider_txid    text UNIQUE,          -- provider transaction id for idempotency
+  raw_payload      jsonb,
+  created_at       timestamptz NOT NULL DEFAULT now()
 );
 
-alter table public.payments enable row level security;
--- No client access
-create policy if not exists payments_no_select on public.payments
-  for select using (false);
-create policy if not exists payments_no_insert on public.payments
-  for insert with check (false);
-create policy if not exists payments_no_update on public.payments
-  for update using (false);
-create policy if not exists payments_no_delete on public.payments
-  for delete using (false);
+ALTER TABLE public.payments ENABLE ROW LEVEL SECURITY;
 
+-- No client access – deny everything
+DROP POLICY IF EXISTS payments_no_select ON public.payments;
+CREATE POLICY payments_no_select ON public.payments
+  FOR SELECT TO PUBLIC USING (false);
+
+DROP POLICY IF EXISTS payments_no_insert ON public.payments;
+CREATE POLICY payments_no_insert ON public.payments
+  FOR INSERT TO PUBLIC WITH CHECK (false);
+
+DROP POLICY IF EXISTS payments_no_update ON public.payments;
+CREATE POLICY payments_no_update ON public.payments
+  FOR UPDATE TO PUBLIC USING (false);
+
+DROP POLICY IF EXISTS payments_no_delete ON public.payments;
+CREATE POLICY payments_no_delete ON public.payments
+  FOR DELETE TO PUBLIC USING (false);
+
+-- -------------------------------------------------
 -- ENROLLMENTS (created by webhook on successful payment)
-create table if not exists public.enrollments (
-  id uuid primary key default gen_random_uuid(),
-  user_id uuid not null references auth.users(id) on delete cascade,
-  course_id uuid not null references public.courses(id) on delete cascade,
-  created_at timestamptz not null default now(),
-  unique (user_id, course_id)
+-- -------------------------------------------------
+CREATE TABLE IF NOT EXISTS public.enrollments (
+  id         uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id    uuid NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
+  course_id  uuid NOT NULL REFERENCES public.courses(id) ON DELETE CASCADE,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  UNIQUE (user_id, course_id)
 );
 
-alter table public.enrollments enable row level security;
+ALTER TABLE public.enrollments ENABLE ROW LEVEL SECURITY;
 
 -- Users can view only their enrollments
-create policy if not exists enrollments_select_own on public.enrollments
-  for select using (auth.uid() = user_id);
+DROP POLICY IF EXISTS enrollments_select_own ON public.enrollments;
+CREATE POLICY enrollments_select_own ON public.enrollments
+  FOR SELECT TO PUBLIC
+  USING ((SELECT auth.uid()) = user_id);
 
--- No client inserts/updates/deletes; created via webhook/service role
-create policy if not exists enrollments_no_insert on public.enrollments for insert with check (false);
-create policy if not exists enrollments_no_update on public.enrollments for update using (false);
-create policy if not exists enrollments_no_delete on public.enrollments for delete using (false);
+-- No client inserts/updates/deletes – deny everything
+DROP POLICY IF EXISTS enrollments_no_insert ON public.enrollments;
+CREATE POLICY enrollments_no_insert ON public.enrollments
+  FOR INSERT TO PUBLIC WITH CHECK (false);
+
+DROP POLICY IF EXISTS enrollments_no_update ON public.enrollments;
+CREATE POLICY enrollments_no_update ON public.enrollments
+  FOR UPDATE TO PUBLIC USING (false);
+
+DROP POLICY IF EXISTS enrollments_no_delete ON public.enrollments;
+CREATE POLICY enrollments_no_delete ON public.enrollments
+  FOR DELETE TO PUBLIC USING (false);

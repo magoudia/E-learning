@@ -1,0 +1,10 @@
+{
+  "dashboard.title": "Tableau de bord",
+  "dashboard.welcome": "Bienvenue {{name}}",
+  "settings.title": "Paramètres",
+  "settings.language": "Langue",
+  "settings.theme": "Thème",
+  "settings.notifications": "Notifications email",
+  "common.save": "Enregistrer",
+  "common.loading": "Chargement..."
+}

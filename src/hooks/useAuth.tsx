@@ -2,6 +2,7 @@ import { createContext, useContext, useEffect, useState } from 'react'
 import { User, Session } from '@supabase/supabase-js'
 import { supabase } from '@/integrations/supabase/client'
 import { useToast } from './use-toast'
+import i18n from '@/i18n'
 
 interface Profile {
   id: string
@@ -31,6 +32,34 @@ export const useAuth = () => {
   const context = useContext(AuthContext)
   if (context === undefined) {
     throw new Error('useAuth must be used within an AuthProvider')
+  }
+
+  const applyUserLocale = async (userId: string) => {
+    try {
+      // Fetch profile.id from user_id
+      const { data: prof, error: pErr } = await supabase
+        .from('profiles')
+        .select('id')
+        .eq('user_id', userId)
+        .single()
+      if (pErr || !prof) return
+      // Fetch user_settings for that profile
+      const { data: us, error: sErr } = await (supabase as any)
+        .from('user_settings')
+        .select('locale')
+        .eq('profile_id', prof.id)
+        .maybeSingle()
+      if (sErr) return
+      const locale = (us?.locale as 'fr' | 'en' | undefined) ?? 'fr'
+      if (i18n.language !== locale) {
+        await i18n.changeLanguage(locale)
+        if (typeof document !== 'undefined') {
+          document.documentElement.lang = locale
+        }
+      }
+    } catch (_) {
+      // ignore i18n errors
+    }
   }
   return context
 }
@@ -68,6 +97,10 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
           setTimeout(() => {
             fetchProfile(session.user.id)
           }, 0)
+          // apply locale
+          setTimeout(() => {
+            applyUserLocale(session.user!.id)
+          }, 0)
         } else {
           setProfile(null)
         }
@@ -83,6 +116,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
       
       if (session?.user) {
         fetchProfile(session.user.id)
+        applyUserLocale(session.user.id)
       }
       
       setLoading(false)
