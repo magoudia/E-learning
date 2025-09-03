@@ -33,6 +33,15 @@ export const useAuth = () => {
   if (context === undefined) {
     throw new Error('useAuth must be used within an AuthProvider')
   }
+  return context
+}
+
+export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
+  const [user, setUser] = useState<User | null>(null)
+  const [session, setSession] = useState<Session | null>(null)
+  const [profile, setProfile] = useState<Profile | null>(null)
+  const [loading, setLoading] = useState(true)
+  const { toast } = useToast()
 
   const applyUserLocale = async (userId: string) => {
     try {
@@ -61,15 +70,6 @@ export const useAuth = () => {
       // ignore i18n errors
     }
   }
-  return context
-}
-
-export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
-  const [user, setUser] = useState<User | null>(null)
-  const [session, setSession] = useState<Session | null>(null)
-  const [profile, setProfile] = useState<Profile | null>(null)
-  const [loading, setLoading] = useState(true)
-  const { toast } = useToast()
 
   const fetchProfile = async (userId: string) => {
     try {
