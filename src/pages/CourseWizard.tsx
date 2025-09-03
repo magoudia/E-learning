@@ -14,6 +14,7 @@ import { DndContext, closestCenter, type DragEndEvent } from '@dnd-kit/core'
 import { SortableContext, useSortable, verticalListSortingStrategy, arrayMove } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
 import { GripVertical } from 'lucide-react'
+import { useTranslation } from 'react-i18next'
 
 interface Category { id: string; name: string }
 interface Instructor { id: string; email: string; first_name: string | null; last_name: string | null }
@@ -23,6 +24,7 @@ interface Lesson { id: string; title: string; duration_minutes: number | null; o
 export default function CourseWizard() {
   const { profile, user } = useAuth()
   const { toast } = useToast()
+  const { t } = useTranslation()
 
   const [step, setStep] = useState<1 | 2 | 3>(1)
   const [loading, setLoading] = useState(false)
@@ -75,7 +77,7 @@ export default function CourseWizard() {
     try {
       setUploading(true)
       const ext = file.name.split('.').pop()?.toLowerCase()
-      if (ext !== 'pdf') throw new Error('Veuillez sélectionner un fichier PDF (.pdf)')
+      if (ext !== 'pdf') throw new Error(t('courseWizard.errors.onlyPdf'))
       const filename = `${crypto.randomUUID()}.${ext}`
       const path = `pdfs/${filename}`
       const { error } = await supabase.storage.from('lesson-files').upload(path, file, { upsert: false, contentType: 'application/pdf' })
@@ -88,9 +90,9 @@ export default function CourseWizard() {
         ...mm,
         lessons: mm.lessons.map(ll => ll.id !== lessonId ? ll : { ...ll, pdf_url: url })
       }))
-      toast({ title: 'PDF chargé' })
+      toast({ title: t('courseWizard.toasts.pdfUploaded') })
     } catch (e: any) {
-      toast({ title: 'Erreur', description: e.message, variant: 'destructive' })
+      toast({ title: t('common.error'), description: e.message, variant: 'destructive' })
     } finally {
       setUploading(false)
     }
@@ -98,7 +100,7 @@ export default function CourseWizard() {
 
   const saveCourseDetails = async () => {
     if (!courseId) {
-      toast({ title: 'Créer le cours d\'abord', description: 'Créez le cours avant d\'enregistrer les détails.', variant: 'destructive' })
+      toast({ title: t('courseWizard.toasts.createFirst.title'), description: t('courseWizard.toasts.createFirst.desc'), variant: 'destructive' })
       return
     }
     try {
@@ -116,9 +118,9 @@ export default function CourseWizard() {
       }
       const { error } = await supabase.from('courses').update(payload).eq('id', courseId)
       if (error) throw error
-      toast({ title: 'Modifications enregistrées' })
+      toast({ title: t('courseWizard.toasts.saved') })
     } catch (e: any) {
-      toast({ title: 'Erreur', description: e.message, variant: 'destructive' })
+      toast({ title: t('common.error'), description: e.message, variant: 'destructive' })
     } finally {
       setSavingDetails(false)
     }
@@ -175,17 +177,17 @@ export default function CourseWizard() {
   const renameLesson = async (lid: string, mid: string) => {
     const m = modules.find(mm => mm.id === mid)
     const current = m?.lessons.find(l => l.id === lid)
-    const title = prompt('Nouveau titre de la leçon ?', current?.title ?? '')?.trim()
+    const title = prompt(t('courseWizard.prompts.renameLesson'), current?.title ?? '')?.trim()
     if (!title) return
     const { error } = await supabase.from('lessons').update({ title }).eq('id', lid)
-    if (error) return toast({ title: 'Erreur', description: error.message, variant: 'destructive' })
+    if (error) return toast({ title: t('common.error'), description: error.message, variant: 'destructive' })
     setModules(ms => ms.map(mm => mm.id !== mid ? mm : { ...mm, lessons: mm.lessons.map(l => l.id !== lid ? l : { ...l, title }) }))
   }
 
   const deleteLesson = async (lid: string, mid: string) => {
-    if (!confirm('Supprimer cette leçon ?')) return
+    if (!confirm(t('courseWizard.prompts.deleteLesson'))) return
     const { error } = await supabase.from('lessons').delete().eq('id', lid)
-    if (error) return toast({ title: 'Erreur', description: error.message, variant: 'destructive' })
+    if (error) return toast({ title: t('common.error'), description: error.message, variant: 'destructive' })
     setModules(ms => ms.map(mm => mm.id !== mid ? mm : { ...mm, lessons: mm.lessons.filter(l => l.id !== lid) }))
   }
 
@@ -203,7 +205,7 @@ export default function CourseWizard() {
       supabase.from('lessons').update({ order_index: a.order_index }).eq('id', b.id),
     ])
     const lesError = lesResults.find(r => r.error)?.error
-    if (lesError) return toast({ title: 'Erreur', description: lesError.message, variant: 'destructive' })
+    if (lesError) return toast({ title: t('common.error'), description: lesError.message, variant: 'destructive' })
     const newLessons = [...lessons]
     newLessons[idx] = { ...b }
     newLessons[swapWith] = { ...a }
@@ -220,9 +222,9 @@ export default function CourseWizard() {
       if (error) throw error
       const { data } = supabase.storage.from('course-thumbnails').getPublicUrl(path)
       setThumbnailUrl(data.publicUrl)
-      toast({ title: 'Image chargée' })
+      toast({ title: t('courseWizard.toasts.imageUploaded') })
     } catch (e: any) {
-      toast({ title: 'Erreur', description: e.message, variant: 'destructive' })
+      toast({ title: t('common.error'), description: e.message, variant: 'destructive' })
     } finally {
       setUploading(false)
     }
@@ -247,17 +249,17 @@ export default function CourseWizard() {
       const { data, error } = await supabase.from('courses').insert(payload).select('id').single()
       if (error) throw error
       setCourseId(data.id)
-      toast({ title: 'Cours créé' })
+      toast({ title: t('courseWizard.toasts.courseCreated') })
       setStep(2)
     } catch (e: any) {
-      toast({ title: 'Erreur', description: e.message, variant: 'destructive' })
+      toast({ title: t('common.error'), description: e.message, variant: 'destructive' })
     } finally {
       setLoading(false)
     }
   }
 
   const addLesson = async (mid: string) => {
-    const title = prompt('Titre de la leçon ?')?.trim()
+    const title = prompt(t('courseWizard.prompts.newLessonTitle'))?.trim()
     if (!title) return
     const nextIndex = ((modules.find(m => m.id === mid)?.lessons.slice(-1)[0]?.order_index) ?? 0) + 1
     const { data, error } = await supabase
@@ -265,9 +267,9 @@ export default function CourseWizard() {
       .insert({ module_id: mid, title, order_index: nextIndex })
       .select('id, title, duration_minutes, order_index, video_url, is_free, pdf_url')
       .single()
-    if (error) return toast({ title: 'Erreur', description: error.message, variant: 'destructive' })
+    if (error) return toast({ title: t('common.error'), description: error.message, variant: 'destructive' })
     if (!data || typeof data !== 'object') {
-      return toast({ title: 'Erreur', description: 'Insertion de la leçon: données invalides retournées.', variant: 'destructive' })
+      return toast({ title: t('common.error'), description: t('courseWizard.errors.invalidLessonInsert'), variant: 'destructive' })
     }
     const newLesson = data as Lesson
     setModules(ms => ms.map(m => m.id === mid ? { ...m, lessons: [...m.lessons, { ...newLesson }] } : m))
@@ -275,7 +277,7 @@ export default function CourseWizard() {
 
   const addModule = async () => {
     if (!courseId) return
-    const title = prompt('Titre du module ?')?.trim()
+    const title = prompt(t('courseWizard.prompts.newModuleTitle'))?.trim()
     if (!title) return
     const nextIndex = (modules[modules.length - 1]?.order_index ?? 0) + 1
     const { data, error } = await supabase.from('modules').insert({ course_id: courseId, title, order_index: nextIndex }).select('id, title, description, order_index').single()
@@ -285,7 +287,7 @@ export default function CourseWizard() {
 
   const renameModule = async (mid: string) => {
     const current = modules.find(m => m.id === mid)
-    const title = prompt('Nouveau titre du module ?', current?.title ?? '')?.trim()
+    const title = prompt(t('courseWizard.prompts.renameModule'), current?.title ?? '')?.trim()
     if (!title) return
     const { error } = await supabase.from('modules').update({ title }).eq('id', mid)
     if (error) return toast({ title: 'Erreur', description: error.message, variant: 'destructive' })
@@ -293,9 +295,9 @@ export default function CourseWizard() {
   }
 
   const deleteModule = async (mid: string) => {
-    if (!confirm('Supprimer ce module et toutes ses leçons ?')) return
+    if (!confirm(t('courseWizard.prompts.deleteModule'))) return
     const { error } = await supabase.from('modules').delete().eq('id', mid)
-    if (error) return toast({ title: 'Erreur', description: error.message, variant: 'destructive' })
+    if (error) return toast({ title: t('common.error'), description: error.message, variant: 'destructive' })
     setModules(ms => ms.filter(m => m.id !== mid))
   }
 
@@ -312,7 +314,7 @@ export default function CourseWizard() {
       supabase.from('modules').update({ order_index: a.order_index }).eq('id', b.id),
     ])
     const modError = modResults.find(r => r.error)?.error
-    if (modError) return toast({ title: 'Erreur', description: modError.message, variant: 'destructive' })
+    if (modError) return toast({ title: t('common.error'), description: modError.message, variant: 'destructive' })
     // swap locally
     const copy = [...modules]
     copy[idx] = { ...b }
@@ -325,20 +327,20 @@ export default function CourseWizard() {
     try {
       // Validation
       if (modules.length === 0) {
-        toast({ title: 'Programme requis', description: 'Ajoutez au moins un module.', variant: 'destructive' })
+        toast({ title: t('courseWizard.validation.programRequired.title'), description: t('courseWizard.validation.programRequired.desc'), variant: 'destructive' })
         return
       }
       if (modules.some(m => m.lessons.length === 0)) {
-        toast({ title: 'Leçons requises', description: 'Chaque module doit contenir au moins une leçon.', variant: 'destructive' })
+        toast({ title: t('courseWizard.validation.lessonsRequired.title'), description: t('courseWizard.validation.lessonsRequired.desc'), variant: 'destructive' })
         return
       }
       setLoading(true)
       const { error } = await supabase.from('courses').update({ is_published: true }).eq('id', courseId)
       if (error) throw error
-      toast({ title: 'Cours publié', description: 'Votre cours est visible sur la page des cours.' })
+      toast({ title: t('courseWizard.toasts.published.title'), description: t('courseWizard.toasts.published.desc') })
       setStep(3)
     } catch (e: any) {
-      toast({ title: 'Erreur', description: e.message, variant: 'destructive' })
+      toast({ title: t('common.error'), description: e.message, variant: 'destructive' })
     } finally {
       setLoading(false)
     }
@@ -347,40 +349,40 @@ export default function CourseWizard() {
   return (
     <Layout>
       <div className="p-6 max-w-5xl mx-auto space-y-6">
-        <h1 className="text-2xl font-bold">Assistant de création de cours</h1>
+        <h1 className="text-2xl font-bold">{t('courseWizard.title')}</h1>
 
         {step === 1 && (
           <Card>
             <CardHeader>
-              <CardTitle>Étape 1 — Détails du cours</CardTitle>
+              <CardTitle>{t('courseWizard.step1.title')}</CardTitle>
             </CardHeader>
             <CardContent className="space-y-4">
               <div className="grid md:grid-cols-2 gap-4">
                 <div>
-                  <Label htmlFor="title">Titre</Label>
-                  <Input id="title" value={title} onChange={(e)=>setTitle(e.target.value)} placeholder="Ex: Développement Web" />
+                  <Label htmlFor="title">{t('courseWizard.fields.title')}</Label>
+                  <Input id="title" value={title} onChange={(e)=>setTitle(e.target.value)} placeholder={t('courseWizard.placeholders.titleExample')} />
                 </div>
                 <div>
-                  <Label htmlFor="level">Niveau</Label>
+                  <Label htmlFor="level">{t('courseWizard.fields.level')}</Label>
                   <Select value={level} onValueChange={setLevel}>
                     <SelectTrigger>
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="beginner">Débutant</SelectItem>
-                      <SelectItem value="intermediate">Intermédiaire</SelectItem>
-                      <SelectItem value="advanced">Avancé</SelectItem>
+                      <SelectItem value="beginner">{t('courseWizard.levels.beginner')}</SelectItem>
+                      <SelectItem value="intermediate">{t('courseWizard.levels.intermediate')}</SelectItem>
+                      <SelectItem value="advanced">{t('courseWizard.levels.advanced')}</SelectItem>
                     </SelectContent>
                   </Select>
                 </div>
                 <div>
-                  <Label htmlFor="category">Catégorie</Label>
+                  <Label htmlFor="category">{t('courseWizard.fields.category')}</Label>
                   <Select value={categoryId || 'none'} onValueChange={(v)=>setCategoryId(v==='none' ? '' : v)}>
                     <SelectTrigger>
-                      <SelectValue placeholder="Aucune" />
+                      <SelectValue placeholder={t('courseWizard.placeholders.none')} />
                     </SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="none">Aucune</SelectItem>
+                      <SelectItem value="none">{t('courseWizard.placeholders.none')}</SelectItem>
                       {categories.map(c => (
                         <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>
                       ))}
@@ -388,13 +390,13 @@ export default function CourseWizard() {
                   </Select>
                 </div>
                 <div>
-                  <Label htmlFor="instructor">Instructeur</Label>
+                  <Label htmlFor="instructor">{t('courseWizard.fields.instructor')}</Label>
                   <Select value={instructorId || 'none'} onValueChange={(v)=>setInstructorId(v==='none' ? '' : v)} disabled={isInstructor}>
                     <SelectTrigger>
-                      <SelectValue placeholder="Choisir" />
+                      <SelectValue placeholder={t('courseWizard.placeholders.choose')} />
                     </SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="none">Choisir</SelectItem>
+                      <SelectItem value="none">{t('courseWizard.placeholders.choose')}</SelectItem>
                       {instructors.map(i => (
                         <SelectItem key={i.id} value={i.id}>{`${i.first_name ?? ''} ${i.last_name ?? ''}`.trim() || i.email}</SelectItem>
                       ))}
@@ -402,33 +404,33 @@ export default function CourseWizard() {
                   </Select>
                 </div>
                 <div>
-                  <Label htmlFor="price">Prix</Label>
+                  <Label htmlFor="price">{t('courseWizard.fields.price')}</Label>
                   <Input id="price" type="number" min={0} value={price} onChange={(e)=>setPrice(Number(e.target.value))} />
                 </div>
                 <div>
-                  <Label htmlFor="duration">Durée (heures)</Label>
+                  <Label htmlFor="duration">{t('courseWizard.fields.durationHours')}</Label>
                   <Input id="duration" type="number" min={0} value={durationHours} onChange={(e)=>setDurationHours(Number(e.target.value))} />
                 </div>
               </div>
               <div>
-                <Label htmlFor="desc">Description</Label>
+                <Label htmlFor="desc">{t('courseWizard.fields.description')}</Label>
                 <Textarea id="desc" value={description} onChange={(e)=>setDescription(e.target.value)} rows={5} />
               </div>
               <div className="grid md:grid-cols-2 gap-4 items-end">
                 <div>
-                  <Label>Image de couverture</Label>
-                  <Input type="url" placeholder="https://..." value={thumbnailUrl} onChange={(e)=>setThumbnailUrl(e.target.value)} />
+                  <Label>{t('courseWizard.fields.coverImage')}</Label>
+                  <Input type="url" placeholder={t('courseWizard.placeholders.url')} value={thumbnailUrl} onChange={(e)=>setThumbnailUrl(e.target.value)} />
                   {thumbnailUrl && <img src={thumbnailUrl} alt="cover" className="mt-2 h-28 rounded border object-cover" />}
                 </div>
                 <div>
-                  <Label>Télécharger une image</Label>
+                  <Label>{t('courseWizard.fields.uploadImage')}</Label>
                   <Input type="file" accept="image/*" onChange={(e)=>{ const f=e.target.files?.[0]; if (f) uploadImage(f) }} />
                 </div>
               </div>
               <div className="flex gap-2">
-                <Button onClick={createCourse} disabled={!canProceedDetails || loading || uploading}>{loading ? 'Création...' : 'Créer et passer au programme'}</Button>
+                <Button onClick={createCourse} disabled={!canProceedDetails || loading || uploading}>{loading ? t('courseWizard.buttons.creating') : t('courseWizard.buttons.createAndNext')}</Button>
                 <Button variant="outline" onClick={saveCourseDetails} disabled={!courseId || savingDetails}>
-                  {savingDetails ? 'Enregistrement...' : 'Enregistrer'}
+                  {savingDetails ? t('common.saving') : t('common.save')}
                 </Button>
               </div>
             </CardContent>
@@ -438,15 +440,15 @@ export default function CourseWizard() {
         {step === 2 && (
           <Card>
             <CardHeader>
-              <CardTitle>Étape 2 — Programme</CardTitle>
+              <CardTitle>{t('courseWizard.step2.title')}</CardTitle>
             </CardHeader>
             <CardContent className="space-y-4">
               <div className="flex items-center justify-between">
-                <div className="text-sm text-muted-foreground">Course ID: {courseId}</div>
-                <Button onClick={addModule}>Ajouter un module</Button>
+                <div className="text-sm text-muted-foreground">{t('courseWizard.labels.courseId')}: {courseId}</div>
+                <Button onClick={addModule}>{t('courseWizard.buttons.addModule')}</Button>
               </div>
 
-              {modules.length === 0 && <p>Aucun module. Ajoutez le premier module.</p>}
+              {modules.length === 0 && <p>{t('courseWizard.empty.noModules')}</p>}
 
               <div className="space-y-4">
                 <DndContext collisionDetection={closestCenter} onDragEnd={onModulesDragEnd}>
@@ -457,24 +459,24 @@ export default function CourseWizard() {
                           <div className="border rounded p-3 space-y-3">
                             <div className="flex items-center justify-between gap-2">
                               <div className="flex items-center gap-2">
-                                <button className="p-1 cursor-grab text-muted-foreground hover:text-foreground" aria-label="Réordonner" {...attributes} {...listeners}>
+                                <button className="p-1 cursor-grab text-muted-foreground hover:text-foreground" aria-label={t('courseWizard.aria.reorderModule')} {...attributes} {...listeners}>
                                   <GripVertical className="h-4 w-4" />
                                 </button>
                                 <div className="font-semibold select-none">{m.title}</div>
                               </div>
                               <div className="flex gap-2">
-                                <Button size="sm" variant="outline" onClick={()=>moveModule(m.id, 'up')} disabled={idx===0}>Monter</Button>
-                                <Button size="sm" variant="outline" onClick={()=>moveModule(m.id, 'down')} disabled={idx===modules.length-1}>Descendre</Button>
-                                <Button size="sm" variant="outline" onClick={()=>renameModule(m.id)}>Renommer</Button>
-                                <Button size="sm" variant="destructive" onClick={()=>deleteModule(m.id)}>Supprimer</Button>
+                                <Button size="sm" variant="outline" onClick={()=>moveModule(m.id, 'up')} disabled={idx===0}>{t('courseWizard.buttons.up')}</Button>
+                                <Button size="sm" variant="outline" onClick={()=>moveModule(m.id, 'down')} disabled={idx===modules.length-1}>{t('courseWizard.buttons.down')}</Button>
+                                <Button size="sm" variant="outline" onClick={()=>renameModule(m.id)}>{t('courseWizard.buttons.rename')}</Button>
+                                <Button size="sm" variant="destructive" onClick={()=>deleteModule(m.id)}>{t('courseWizard.buttons.delete')}</Button>
                               </div>
                             </div>
                             <div className="flex justify-between items-center">
-                              <div className="text-sm text-muted-foreground">Leçons</div>
-                              <Button size="sm" onClick={()=>addLesson(m.id)}>Ajouter une leçon</Button>
+                              <div className="text-sm text-muted-foreground">{t('courseWizard.labels.lessons')}</div>
+                              <Button size="sm" onClick={()=>addLesson(m.id)}>{t('courseWizard.buttons.addLesson')}</Button>
                             </div>
                             <div className="space-y-2">
-                              {m.lessons.length === 0 && <p className="text-sm">Aucune leçon.</p>}
+                              {m.lessons.length === 0 && <p className="text-sm">{t('courseWizard.empty.noLessons')}</p>}
                               <DndContext collisionDetection={closestCenter} onDragEnd={onLessonsDragEnd(m.id)}>
                                 <SortableContext items={m.lessons.map(l => l.id)} strategy={verticalListSortingStrategy}>
                                   {m.lessons.map((l, li) => (
@@ -483,21 +485,21 @@ export default function CourseWizard() {
                                         <div className="rounded border p-3 space-y-3">
                                           <div className="flex items-center justify-between gap-2">
                                             <div className="flex items-center gap-2">
-                                              <button className="p-1 cursor-grab text-muted-foreground hover:text-foreground" aria-label="Réordonner la leçon" {...la} {...ll}>
+                                              <button className="p-1 cursor-grab text-muted-foreground hover:text-foreground" aria-label={t('courseWizard.aria.reorderLesson')} {...la} {...ll}>
                                                 <GripVertical className="h-4 w-4" />
                                               </button>
                                               <div className="font-medium select-none">{l.title}</div>
                                             </div>
                                             <div className="flex gap-2">
-                                              <Button size="sm" variant="outline" onClick={()=>moveLesson(m.id, l.id, 'up')} disabled={li===0}>Monter</Button>
-                                              <Button size="sm" variant="outline" onClick={()=>moveLesson(m.id, l.id, 'down')} disabled={li===m.lessons.length-1}>Descendre</Button>
-                                              <Button size="sm" variant="outline" onClick={()=>renameLesson(l.id, m.id)}>Renommer</Button>
-                                              <Button size="sm" variant="destructive" onClick={()=>deleteLesson(l.id, m.id)}>Supprimer</Button>
+                                              <Button size="sm" variant="outline" onClick={()=>moveLesson(m.id, l.id, 'up')} disabled={li===0}>{t('courseWizard.buttons.up')}</Button>
+                                              <Button size="sm" variant="outline" onClick={()=>moveLesson(m.id, l.id, 'down')} disabled={li===m.lessons.length-1}>{t('courseWizard.buttons.down')}</Button>
+                                              <Button size="sm" variant="outline" onClick={()=>renameLesson(l.id, m.id)}>{t('courseWizard.buttons.rename')}</Button>
+                                              <Button size="sm" variant="destructive" onClick={()=>deleteLesson(l.id, m.id)}>{t('courseWizard.buttons.delete')}</Button>
                                             </div>
                                           </div>
                                           <div className="grid md:grid-cols-4 gap-3">
                                             <div>
-                                              <Label>Durée (min)</Label>
+                                              <Label>{t('courseWizard.fields.durationMin')}</Label>
                                               <Input type="number" min={0} value={l.duration_minutes ?? 0} onChange={(e)=>{
                                                 const v = Number(e.target.value)
                                                 supabase.from('lessons').update({ duration_minutes: v }).eq('id', l.id)
@@ -505,7 +507,7 @@ export default function CourseWizard() {
                                               }} />
                                             </div>
                                             <div>
-                                              <Label>Vidéo URL</Label>
+                                              <Label>{t('courseWizard.fields.videoUrl')}</Label>
                                               <Input value={l.video_url ?? ''} onChange={(e)=>{
                                                 const v=e.target.value
                                                 supabase.from('lessons').update({ video_url: v }).eq('id', l.id)
@@ -513,7 +515,7 @@ export default function CourseWizard() {
                                               }} />
                                             </div>
                                             <div>
-                                              <Label>PDF URL</Label>
+                                              <Label>{t('courseWizard.fields.pdfUrl')}</Label>
                                               <Input value={l.pdf_url ?? ''} onChange={(e)=>{
                                                 const v = e.target.value
                                                 supabase.from('lessons').update({ pdf_url: v } as any).eq('id', l.id)
@@ -524,7 +526,7 @@ export default function CourseWizard() {
                                               </div>
                                             </div>
                                             <div>
-                                              <Label>Contenu</Label>
+                                              <Label>{t('courseWizard.fields.content')}</Label>
                                               <Textarea defaultValue={l.content ?? ''} onBlur={(e)=>{
                                                 const v=(e.target as HTMLTextAreaElement).value
                                                 supabase.from('lessons').update({ content: v }).eq('id', l.id)
@@ -537,7 +539,7 @@ export default function CourseWizard() {
                                               supabase.from('lessons').update({ is_free: v }).eq('id', l.id)
                                               setModules(ms=>ms.map(mm=>mm.id!==m.id?mm:{...mm, lessons:mm.lessons.map(lll=>lll.id!==l.id?lll:{...lll, is_free:v})}))
                                             }} />
-                                            <Label htmlFor={`free-${l.id}`}>Leçon gratuite</Label>
+                                            <Label htmlFor={`free-${l.id}`}>{t('courseWizard.fields.freeLesson')}</Label>
                                           </div>
                                         </div>
                                       )}
@@ -555,7 +557,7 @@ export default function CourseWizard() {
               </div>
 
               <div className="flex justify-end">
-                <Button onClick={publishCourse} disabled={loading}>{loading ? 'Publication...' : 'Publier le cours'}</Button>
+                <Button onClick={publishCourse} disabled={loading}>{loading ? t('courseWizard.buttons.publishing') : t('courseWizard.buttons.publish')}</Button>
               </div>
             </CardContent>
           </Card>
@@ -564,19 +566,19 @@ export default function CourseWizard() {
         {step === 3 && (
           <Card>
             <CardHeader>
-              <CardTitle>Étape 3 — Terminé</CardTitle>
+              <CardTitle>{t('courseWizard.step3.title')}</CardTitle>
             </CardHeader>
             <CardContent className="space-y-3">
-              <p>Votre cours a été créé et publié.</p>
+              <p>{t('courseWizard.step3.description')}</p>
               <div className="flex gap-2">
                 <Button asChild>
                   <a href={`/courses/${courseId}`}>
-                    Voir le cours
+                    {t('courseWizard.buttons.viewCourse')}
                   </a>
                 </Button>
                 <Button asChild variant="outline">
                   <a href="/courses">
-                    Voir tous les cours
+                    {t('courseWizard.buttons.viewAllCourses')}
                   </a>
                 </Button>
               </div>

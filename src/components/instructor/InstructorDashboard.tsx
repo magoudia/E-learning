@@ -7,6 +7,7 @@ import { useAuth } from '@/hooks/useAuth'
 import Layout from '@/components/Layout'
 import { BookOpen, Users, Play, Plus, Edit, BarChart3 } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
+import { useTranslation } from 'react-i18next'
 
 interface InstructorStats {
   myCourses: number
@@ -18,6 +19,7 @@ interface InstructorStats {
 export default function InstructorDashboard() {
   const { profile } = useAuth()
   const navigate = useNavigate()
+  const { t } = useTranslation()
   const [stats, setStats] = useState<InstructorStats>({
     myCourses: 0,
     totalStudents: 0,
@@ -78,14 +80,14 @@ export default function InstructorDashboard() {
         {/* Header */}
         <div className="flex justify-between items-center">
           <div>
-            <h1 className="text-3xl font-bold">Espace instructeur</h1>
+            <h1 className="text-3xl font-bold">{t('instructor.header.title')}</h1>
             <p className="text-muted-foreground mt-1">
-              Gérez vos cours et suivez vos étudiants
+              {t('instructor.header.subtitle')}
             </p>
           </div>
           <Button onClick={() => navigate('/courses/new')}>
             <Plus className="h-4 w-4 mr-2" />
-            Créer un cours
+            {t('instructor.header.createCourse')}
           </Button>
         </div>
 
@@ -93,46 +95,46 @@ export default function InstructorDashboard() {
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
           <Card>
             <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-              <CardTitle className="text-sm font-medium">Mes cours</CardTitle>
+              <CardTitle className="text-sm font-medium">{t('instructor.stats.myCourses.title')}</CardTitle>
               <BookOpen className="h-4 w-4 text-muted-foreground" />
             </CardHeader>
             <CardContent>
               <div className="text-2xl font-bold">{loading ? '...' : stats.myCourses}</div>
               <p className="text-xs text-muted-foreground">
-                {stats.publishedCourses} publiés, {stats.draftCourses} brouillons
+                {t('instructor.stats.myCourses.subtitle', { published: stats.publishedCourses, drafts: stats.draftCourses })}
               </p>
             </CardContent>
           </Card>
 
           <Card>
             <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-              <CardTitle className="text-sm font-medium">Étudiants totaux</CardTitle>
+              <CardTitle className="text-sm font-medium">{t('instructor.stats.totalStudents.title')}</CardTitle>
               <Users className="h-4 w-4 text-muted-foreground" />
             </CardHeader>
             <CardContent>
               <div className="text-2xl font-bold">{loading ? '...' : stats.totalStudents}</div>
               <p className="text-xs text-muted-foreground">
-                Inscrits à vos cours
+                {t('instructor.stats.totalStudents.subtitle')}
               </p>
             </CardContent>
           </Card>
 
           <Card>
             <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-              <CardTitle className="text-sm font-medium">Cours publiés</CardTitle>
+              <CardTitle className="text-sm font-medium">{t('instructor.stats.published.title')}</CardTitle>
               <Play className="h-4 w-4 text-muted-foreground" />
             </CardHeader>
             <CardContent>
               <div className="text-2xl font-bold">{loading ? '...' : stats.publishedCourses}</div>
               <p className="text-xs text-muted-foreground">
-                Accessibles aux étudiants
+                {t('instructor.stats.published.subtitle')}
               </p>
             </CardContent>
           </Card>
 
           <Card>
             <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-              <CardTitle className="text-sm font-medium">Taux de publication</CardTitle>
+              <CardTitle className="text-sm font-medium">{t('instructor.stats.publishRate.title')}</CardTitle>
               <BarChart3 className="h-4 w-4 text-muted-foreground" />
             </CardHeader>
             <CardContent>
@@ -140,7 +142,7 @@ export default function InstructorDashboard() {
                 {loading ? '...' : stats.myCourses > 0 ? Math.round((stats.publishedCourses / stats.myCourses) * 100) : 0}%
               </div>
               <p className="text-xs text-muted-foreground">
-                Cours disponibles
+                {t('instructor.stats.publishRate.subtitle')}
               </p>
             </CardContent>
           </Card>
@@ -149,26 +151,26 @@ export default function InstructorDashboard() {
         {/* Main Content */}
         <Tabs defaultValue="courses" className="space-y-4">
           <TabsList>
-            <TabsTrigger value="courses">Mes cours</TabsTrigger>
-            <TabsTrigger value="students">Étudiants</TabsTrigger>
-            <TabsTrigger value="analytics">Analytics</TabsTrigger>
+            <TabsTrigger value="courses">{t('instructor.tabs.courses')}</TabsTrigger>
+            <TabsTrigger value="students">{t('instructor.tabs.students')}</TabsTrigger>
+            <TabsTrigger value="analytics">{t('instructor.tabs.analytics')}</TabsTrigger>
           </TabsList>
 
           <TabsContent value="courses" className="space-y-4">
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
               <Card>
                 <CardHeader>
-                  <CardTitle>Cours récents</CardTitle>
+                  <CardTitle>{t('instructor.courses.recent.title')}</CardTitle>
                   <CardDescription>
-                    Vos derniers cours créés ou modifiés
+                    {t('instructor.courses.recent.description')}
                   </CardDescription>
                 </CardHeader>
                 <CardContent>
                   <div className="space-y-4">
                     <div className="flex items-center justify-between p-4 border rounded-lg">
                       <div className="flex-1">
-                        <h4 className="font-medium">Introduction au React</h4>
-                        <p className="text-sm text-muted-foreground">Brouillon • Modifié il y a 2h</p>
+                        <h4 className="font-medium">{t('instructor.courses.recent.sample1.title')}</h4>
+                        <p className="text-sm text-muted-foreground">{t('instructor.courses.recent.sample1.subtitle')}</p>
                       </div>
                       <Button variant="outline" size="sm">
                         <Edit className="h-4 w-4" />
@@ -176,8 +178,8 @@ export default function InstructorDashboard() {
                     </div>
                     <div className="flex items-center justify-between p-4 border rounded-lg">
                       <div className="flex-1">
-                        <h4 className="font-medium">JavaScript Avancé</h4>
-                        <p className="text-sm text-muted-foreground">Publié • 15 étudiants</p>
+                        <h4 className="font-medium">{t('instructor.courses.recent.sample2.title')}</h4>
+                        <p className="text-sm text-muted-foreground">{t('instructor.courses.recent.sample2.subtitle')}</p>
                       </div>
                       <Button variant="outline" size="sm">
                         <Edit className="h-4 w-4" />
@@ -189,23 +191,23 @@ export default function InstructorDashboard() {
 
               <Card>
                 <CardHeader>
-                  <CardTitle>Actions rapides</CardTitle>
+                  <CardTitle>{t('instructor.quickActions.title')}</CardTitle>
                   <CardDescription>
-                    Créez et gérez votre contenu pédagogique
+                    {t('instructor.quickActions.description')}
                   </CardDescription>
                 </CardHeader>
                 <CardContent className="space-y-2">
                   <Button className="w-full justify-start" onClick={() => navigate('/courses/new')}>
                     <Plus className="h-4 w-4 mr-2" />
-                    Créer un nouveau cours
+                    {t('instructor.quickActions.createCourse')}
                   </Button>
                   <Button variant="outline" className="w-full justify-start">
                     <BookOpen className="h-4 w-4 mr-2" />
-                    Importer du contenu
+                    {t('instructor.quickActions.importContent')}
                   </Button>
                   <Button variant="outline" className="w-full justify-start">
                     <BarChart3 className="h-4 w-4 mr-2" />
-                    Voir les statistiques
+                    {t('instructor.quickActions.viewStats')}
                   </Button>
                 </CardContent>
               </Card>
@@ -215,14 +217,14 @@ export default function InstructorDashboard() {
           <TabsContent value="students">
             <Card>
               <CardHeader>
-                <CardTitle>Gestion des étudiants</CardTitle>
+                <CardTitle>{t('instructor.students.title')}</CardTitle>
                 <CardDescription>
-                  Suivez la progression de vos étudiants
+                  {t('instructor.students.description')}
                 </CardDescription>
               </CardHeader>
               <CardContent>
                 <p className="text-muted-foreground">
-                  Interface de suivi des étudiants à implémenter...
+                  {t('instructor.students.todo')}
                 </p>
               </CardContent>
             </Card>
@@ -231,14 +233,14 @@ export default function InstructorDashboard() {
           <TabsContent value="analytics">
             <Card>
               <CardHeader>
-                <CardTitle>Analytics des cours</CardTitle>
+                <CardTitle>{t('instructor.analytics.title')}</CardTitle>
                 <CardDescription>
-                  Statistiques détaillées de vos cours
+                  {t('instructor.analytics.description')}
                 </CardDescription>
               </CardHeader>
               <CardContent>
                 <p className="text-muted-foreground">
-                  Tableaux de bord analytiques à implémenter...
+                  {t('instructor.analytics.todo')}
                 </p>
               </CardContent>
             </Card>

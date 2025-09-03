@@ -62,8 +62,11 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
       const locale = (us?.locale as 'fr' | 'en' | undefined) ?? 'fr'
       if (i18n.language !== locale) {
         await i18n.changeLanguage(locale)
-        if (typeof document !== 'undefined') {
-          document.documentElement.lang = locale
+        if (typeof window !== 'undefined') {
+          try { window.localStorage?.setItem('locale', locale) } catch {}
+          if (typeof document !== 'undefined') {
+            document.documentElement.lang = locale
+          }
         }
       }
     } catch (_) {

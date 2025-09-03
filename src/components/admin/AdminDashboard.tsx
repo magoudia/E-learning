@@ -1,5 +1,6 @@
 import { useState, useEffect, useMemo } from 'react'
 import i18n from '@/i18n'
+import { useTranslation } from 'react-i18next'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
@@ -23,6 +24,7 @@ interface DashboardStats {
 
 export default function AdminDashboard() {
   const { profile } = useAuth()
+  const { t } = useTranslation()
   const navigate = useNavigate()
   const { toast } = useToast()
   const [searchParams, setSearchParams] = useSearchParams()
@@ -146,8 +148,11 @@ export default function AdminDashboard() {
       // Apply language immediately
       try {
         await i18n.changeLanguage(settingsLocale)
-        if (typeof document !== 'undefined') {
-          document.documentElement.lang = settingsLocale
+        if (typeof window !== 'undefined') {
+          try { window.localStorage?.setItem('locale', settingsLocale) } catch {}
+          if (typeof document !== 'undefined') {
+            document.documentElement.lang = settingsLocale
+          }
         }
       } catch {}
     } catch (e: any) {
@@ -288,16 +293,16 @@ export default function AdminDashboard() {
             <div className="relative w-full sm:max-w-md">
               <SearchIcon className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
               <Input
-                placeholder="Rechercher cours, utilisateurs, catégories..."
+                placeholder={t('search.placeholder')}
                 className="pl-9"
                 value={q}
                 onChange={(e) => setQ(e.target.value)}
               />
             </div>
             <div className="flex gap-2 justify-end">
-              <Button variant="outline">Filtres</Button>
+              <Button variant="outline">{t('actions.filters')}</Button>
               <Button onClick={() => navigate('/admin/courses/new')}>
-                <Plus className="h-4 w-4 mr-2" /> Ajouter cours
+                <Plus className="h-4 w-4 mr-2" /> {t('actions.addCourse')}
               </Button>
             </div>
           </div>
@@ -305,11 +310,11 @@ export default function AdminDashboard() {
           {/* Header */}
           <div className="flex items-center justify-between rounded-xl border bg-gradient-to-r from-indigo-50 via-sky-50 to-emerald-50 p-4">
             <div>
-              <h1 className="text-2xl sm:text-3xl font-bold">Tableau de bord</h1>
-              <p className="text-muted-foreground mt-1">Bienvenue {profile?.first_name} {profile?.last_name}</p>
+              <h1 className="text-2xl sm:text-3xl font-bold">{t('dashboard.title')}</h1>
+              <p className="text-muted-foreground mt-1">{t('dashboard.welcome', { name: `${(profile?.first_name ?? '')} ${(profile?.last_name ?? '')}`.trim() })}</p>
             </div>
             <Button variant="outline" onClick={() => setSearchParams({ tab: 'settings' })}>
-              <Settings className="h-4 w-4 mr-2" /> Paramètres
+              <Settings className="h-4 w-4 mr-2" /> {t('settings.title')}
             </Button>
           </div>
 
@@ -317,55 +322,47 @@ export default function AdminDashboard() {
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
             <Card className="border-t-4 border-indigo-500/70">
               <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                <CardTitle className="text-sm font-medium">Utilisateurs totaux</CardTitle>
+                <CardTitle className="text-sm font-medium">{t('stats.totalUsers.title')}</CardTitle>
                 <Users className="h-4 w-4 text-indigo-600" />
               </CardHeader>
               <CardContent>
                 <div className="text-2xl font-bold">{loading ? '...' : stats.totalUsers}</div>
-                <p className="text-xs text-muted-foreground">
-                  Étudiants et instructeurs
-                </p>
+                <p className="text-xs text-muted-foreground">{t('stats.totalUsers.subtitle')}</p>
               </CardContent>
             </Card>
 
             <Card className="border-t-4 border-sky-500/70">
               <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                <CardTitle className="text-sm font-medium">Cours totaux</CardTitle>
+                <CardTitle className="text-sm font-medium">{t('stats.totalCourses.title')}</CardTitle>
                 <BookOpen className="h-4 w-4 text-sky-600" />
               </CardHeader>
               <CardContent>
                 <div className="text-2xl font-bold">{loading ? '...' : stats.totalCourses}</div>
-                <p className="text-xs text-muted-foreground">
-                  Cours publiés
-                </p>
+                <p className="text-xs text-muted-foreground">{t('stats.totalCourses.subtitle')}</p>
               </CardContent>
             </Card>
 
             <Card className="border-t-4 border-emerald-500/70">
               <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                <CardTitle className="text-sm font-medium">Inscriptions</CardTitle>
+                <CardTitle className="text-sm font-medium">{t('stats.enrollments.title')}</CardTitle>
                 <GraduationCap className="h-4 w-4 text-emerald-600" />
               </CardHeader>
               <CardContent>
                 <div className="text-2xl font-bold">{loading ? '...' : stats.totalEnrollments}</div>
-                <p className="text-xs text-muted-foreground">
-                  Inscriptions actives
-                </p>
+                <p className="text-xs text-muted-foreground">{t('stats.enrollments.subtitle')}</p>
               </CardContent>
             </Card>
 
             <Card className="border-t-4 border-amber-500/70">
               <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                <CardTitle className="text-sm font-medium">Taux de publication</CardTitle>
+                <CardTitle className="text-sm font-medium">{t('stats.publishRate.title')}</CardTitle>
                 <TrendingUp className="h-4 w-4 text-amber-600" />
               </CardHeader>
               <CardContent>
                 <div className="text-2xl font-bold">
                   {loading ? '...' : stats.totalCourses > 0 ? Math.round((stats.publishedCourses / stats.totalCourses) * 100) : 0}%
                 </div>
-                <p className="text-xs text-muted-foreground">
-                  Cours publiés
-                </p>
+                <p className="text-xs text-muted-foreground">{t('stats.publishRate.subtitle')}</p>
               </CardContent>
             </Card>
           </div>
@@ -375,14 +372,14 @@ export default function AdminDashboard() {
             <Card>
               <CardHeader className="flex flex-row items-center justify-between">
                 <div>
-                  <CardTitle>Brouillons ({draftCourses.length})</CardTitle>
-                  <CardDescription>Cours non publiés</CardDescription>
+                  <CardTitle>{t('overview.drafts.title', { count: draftCourses.length })}</CardTitle>
+                  <CardDescription>{t('overview.drafts.subtitle')}</CardDescription>
                 </div>
               </CardHeader>
               <CardContent>
                 <div className="space-y-3">
                   {draftCourses.length === 0 && (
-                    <div className="text-sm text-muted-foreground">Aucun brouillon.</div>
+                    <div className="text-sm text-muted-foreground">{t('overview.drafts.empty')}</div>
                   )}
                   {draftCourses.slice(0,6).map((course) => (
                     <div key={course.id} className="flex items-center justify-between rounded border p-3">
@@ -393,9 +390,9 @@ export default function AdminDashboard() {
                         </div>
                       </div>
                       <div className="flex items-center gap-2">
-                        <Button asChild size="sm" variant="outline"><Link to={`/courses/${course.id}/manage`}><Pencil className="h-3.5 w-3.5 mr-1"/>Éditer</Link></Button>
+                        <Button asChild size="sm" variant="outline"><Link to={`/courses/${course.id}/manage`}><Pencil className="h-3.5 w-3.5 mr-1"/>{t('courses.edit')}</Link></Button>
                         <Button size="sm" variant="destructive" disabled={deletingId===course.id} onClick={() => onDeleteCourse(course.id)}>
-                          <Trash2 className="h-3.5 w-3.5 mr-1" />{deletingId===course.id? '...' : 'Supprimer'}
+                          <Trash2 className="h-3.5 w-3.5 mr-1" />{deletingId===course.id? '...' : t('courses.delete')}
                         </Button>
                       </div>
                     </div>
@@ -407,14 +404,14 @@ export default function AdminDashboard() {
             <Card>
               <CardHeader className="flex flex-row items-center justify-between">
                 <div>
-                  <CardTitle>Publiés ({publishedCourses.length})</CardTitle>
-                  <CardDescription>Cours visibles</CardDescription>
+                  <CardTitle>{t('overview.published.title', { count: publishedCourses.length })}</CardTitle>
+                  <CardDescription>{t('overview.published.subtitle')}</CardDescription>
                 </div>
               </CardHeader>
               <CardContent>
                 <div className="space-y-3">
                   {publishedCourses.length === 0 && (
-                    <div className="text-sm text-muted-foreground">Aucun cours publié.</div>
+                    <div className="text-sm text-muted-foreground">{t('overview.published.empty')}</div>
                   )}
                   {publishedCourses.slice(0,6).map((course) => (
                     <div key={course.id} className="flex items-center justify-between rounded border p-3">
@@ -425,8 +422,8 @@ export default function AdminDashboard() {
                         </div>
                       </div>
                       <div className="flex items-center gap-2">
-                        <Button asChild size="sm" variant="outline"><Link to={`/courses/${course.id}`}><BookOpen className="h-3.5 w-3.5 mr-1"/>Voir</Link></Button>
-                        <Button asChild size="sm" variant="outline"><Link to={`/courses/${course.id}/manage`}><Pencil className="h-3.5 w-3.5 mr-1"/>Gérer</Link></Button>
+                        <Button asChild size="sm" variant="outline"><Link to={`/courses/${course.id}`}><BookOpen className="h-3.5 w-3.5 mr-1"/>{t('common.view')}</Link></Button>
+                        <Button asChild size="sm" variant="outline"><Link to={`/courses/${course.id}/manage`}><Pencil className="h-3.5 w-3.5 mr-1"/>{t('courses.manage')}</Link></Button>
                       </div>
                     </div>
                   ))}
@@ -440,22 +437,22 @@ export default function AdminDashboard() {
           {/* Main Content Tabs (kept) */}
           <Tabs value={currentTab} onValueChange={(v) => setSearchParams({ tab: v })} className="space-y-4">
             <TabsList className="bg-muted/50 rounded-lg p-1">
-              <TabsTrigger value="overview" className="data-[state=active]:bg-white data-[state=active]:text-primary">Vue d'ensemble</TabsTrigger>
-              <TabsTrigger value="users" className="data-[state=active]:bg-white data-[state=active]:text-primary">Utilisateurs</TabsTrigger>
-              <TabsTrigger value="courses" className="data-[state=active]:bg-white data-[state=active]:text-primary">Cours</TabsTrigger>
-              <TabsTrigger value="analytics" className="data-[state=active]:bg-white data-[state=active]:text-primary">Analytics</TabsTrigger>
-              <TabsTrigger value="enrollments" className="data-[state=active]:bg-white data-[state=active]:text-primary">Inscriptions</TabsTrigger>
-              <TabsTrigger value="orders" className="data-[state=active]:bg-white data-[state=active]:text-primary">Commandes & Paiements</TabsTrigger>
-              <TabsTrigger value="settings" className="data-[state=active]:bg-white data-[state=active]:text-primary">Paramètres</TabsTrigger>
+              <TabsTrigger value="overview" className="data-[state=active]:bg-white data-[state=active]:text-primary">{t('tabs.overview')}</TabsTrigger>
+              <TabsTrigger value="users" className="data-[state=active]:bg-white data-[state=active]:text-primary">{t('tabs.users')}</TabsTrigger>
+              <TabsTrigger value="courses" className="data-[state=active]:bg-white data-[state=active]:text-primary">{t('tabs.courses')}</TabsTrigger>
+              <TabsTrigger value="analytics" className="data-[state=active]:bg-white data-[state=active]:text-primary">{t('tabs.analytics')}</TabsTrigger>
+              <TabsTrigger value="enrollments" className="data-[state=active]:bg-white data-[state=active]:text-primary">{t('tabs.enrollments')}</TabsTrigger>
+              <TabsTrigger value="orders" className="data-[state=active]:bg-white data-[state=active]:text-primary">{t('tabs.orders')}</TabsTrigger>
+              <TabsTrigger value="settings" className="data-[state=active]:bg-white data-[state=active]:text-primary">{t('tabs.settings')}</TabsTrigger>
             </TabsList>
 
             <TabsContent value="overview" className="space-y-4">
               <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
                 <Card>
                   <CardHeader>
-                    <CardTitle>Activité récente</CardTitle>
+                    <CardTitle>{t('overview.recentActivity.title')}</CardTitle>
                     <CardDescription>
-                      Dernières actions sur la plateforme
+                      {t('overview.recentActivity.desc')}
                     </CardDescription>
                   </CardHeader>
                   <CardContent>
@@ -487,27 +484,27 @@ export default function AdminDashboard() {
 
                 <Card>
                   <CardHeader>
-                    <CardTitle>Actions rapides</CardTitle>
+                    <CardTitle>{t('overview.quickActions.title')}</CardTitle>
                     <CardDescription>
-                      Raccourcis pour les tâches courantes
+                      {t('overview.quickActions.desc')}
                     </CardDescription>
                   </CardHeader>
                   <CardContent className="space-y-2">
                     <Button className="w-full justify-start" onClick={() => navigate('/dashboard?tab=users')}>
                       <Users className="h-4 w-4 mr-2" />
-                      Gérer les utilisateurs
+                      {t('quickActions.manageUsers')}
                     </Button>
                     <Button variant="outline" className="w-full justify-start" onClick={() => navigate('/admin/courses/new')}>
                       <BookOpen className="h-4 w-4 mr-2" />
-                      Créer un cours
+                      {t('quickActions.createCourse')}
                     </Button>
                     <Button variant="outline" className="w-full justify-start" onClick={() => navigate('/dashboard?tab=analytics')}>
                       <BarChart3 className="h-4 w-4 mr-2" />
-                      Voir les rapports
+                      {t('quickActions.viewReports')}
                     </Button>
                     <Button variant="outline" className="w-full justify-start">
                       <Settings className="h-4 w-4 mr-2" />
-                      Paramètres système
+                      {t('quickActions.systemSettings')}
                     </Button>
                   </CardContent>
                 </Card>
@@ -517,14 +514,14 @@ export default function AdminDashboard() {
             <TabsContent value="users">
               <Card>
                 <CardHeader>
-                  <CardTitle>Utilisateurs</CardTitle>
-                  <CardDescription>Derniers inscrits</CardDescription>
+                  <CardTitle>{t('users.title')}</CardTitle>
+                  <CardDescription>{t('users.subtitle')}</CardDescription>
                 </CardHeader>
                 <CardContent>
                   {usersLoading ? (
-                    <p className="text-muted-foreground">Chargement...</p>
+                    <p className="text-muted-foreground">{t('common.loading')}</p>
                   ) : users.length === 0 ? (
-                    <p className="text-muted-foreground">Aucun utilisateur trouvé.</p>
+                    <p className="text-muted-foreground">{t('users.none')}</p>
                   ) : (
                     <div className="divide-y">
                       {users.map((u) => (
@@ -549,11 +546,11 @@ export default function AdminDashboard() {
             <TabsContent value="courses" className="space-y-4">
               <div className="flex items-center justify-between">
                 <div className="text-left">
-                  <h2 className="text-xl font-semibold">Tous les cours</h2>
-                  <p className="text-muted-foreground">Rechercher, modifier ou supprimer</p>
+                  <h2 className="text-xl font-semibold">{t('courses.all')}</h2>
+                  <p className="text-muted-foreground">{t('courses.searchHelp')}</p>
                 </div>
                 <Button asChild>
-                  <Link to="/admin/courses/new"><Plus className="h-4 w-4 mr-2" /> Nouveau cours</Link>
+                  <Link to="/admin/courses/new"><Plus className="h-4 w-4 mr-2" /> {t('courses.new')}</Link>
                 </Button>
               </div>
 
@@ -561,20 +558,20 @@ export default function AdminDashboard() {
                 <div className="relative w-full max-w-md">
                   <SearchIcon className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                   <Input
-                    placeholder="Rechercher par titre, formateur, catégorie..."
+                    placeholder={t('courses.searchPlaceholder')}
                     className="pl-9"
                     value={q}
                     onChange={(e) => setQ(e.target.value)}
                   />
                 </div>
-                <Button variant="outline" onClick={fetchCourses}>Rafraîchir</Button>
+                <Button variant="outline" onClick={fetchCourses}>{t('courses.refresh')}</Button>
                 <Button variant="outline" asChild>
-                  <Link to="/admin/courses">Ouvrir en plein écran</Link>
+                  <Link to="/admin/courses">{t('courses.openFullscreen')}</Link>
                 </Button>
               </div>
 
               {coursesLoading ? (
-                <div>Chargement...</div>
+                <div>{t('common.loading')}</div>
               ) : (
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
                   {courses.map((course) => (
@@ -583,7 +580,7 @@ export default function AdminDashboard() {
                         <div className="flex items-center justify-between">
                           <CardTitle className="line-clamp-1">{course.title}</CardTitle>
                           <Badge variant={course.is_published ? 'default' : 'secondary'}>
-                            {course.is_published ? 'Publié' : 'Brouillon'}
+                            {course.is_published ? t('courses.published') : t('courses.draft')}
                           </Badge>
                         </div>
                         <div className="text-sm text-muted-foreground line-clamp-2">{course.description}</div>
@@ -593,7 +590,7 @@ export default function AdminDashboard() {
                           {course.thumbnail_url ? (
                             <img src={course.thumbnail_url} alt={course.title} className="w-full h-full object-cover" />
                           ) : (
-                            <div className="w-full h-full flex items-center justify-center text-muted-foreground text-sm">Aucune image</div>
+                            <div className="w-full h-full flex items-center justify-center text-muted-foreground text-sm">{t('courses.noneImage')}</div>
                           )}
                         </div>
                         <div className="flex items-center justify-between text-sm text-muted-foreground">
@@ -605,7 +602,7 @@ export default function AdminDashboard() {
                         <div className="flex gap-2">
                           <Button asChild variant="outline" className="flex-1">
                             <Link to={`/courses/${course.id}/manage`}>
-                              <Pencil className="w-4 h-4 mr-2" /> Modifier
+                              <Pencil className="w-4 h-4 mr-2" /> {t('courses.edit')}
                             </Link>
                           </Button>
                           <Button
@@ -614,7 +611,7 @@ export default function AdminDashboard() {
                             disabled={deletingId === course.id}
                             onClick={() => onDeleteCourse(course.id)}
                           >
-                            <Trash2 className="w-4 h-4 mr-2" /> {deletingId === course.id ? 'Suppression...' : 'Supprimer'}
+                            <Trash2 className="w-4 h-4 mr-2" /> {deletingId === course.id ? t('courses.deleting') : t('courses.delete')}
                           </Button>
                         </div>
                       </CardContent>
@@ -627,14 +624,14 @@ export default function AdminDashboard() {
             <TabsContent value="analytics">
               <Card>
                 <CardHeader>
-                  <CardTitle>Analytics</CardTitle>
+                  <CardTitle>{t('analytics.title')}</CardTitle>
                   <CardDescription>
-                    Statistiques détaillées de la plateforme
+                    {t('analytics.subtitle')}
                   </CardDescription>
                 </CardHeader>
                 <CardContent>
                   <p className="text-muted-foreground">
-                    Tableaux de bord analytiques à implémenter...
+                    {t('analytics.todo')}
                   </p>
                 </CardContent>
               </Card>
@@ -643,22 +640,22 @@ export default function AdminDashboard() {
             <TabsContent value="enrollments">
               <Card>
                 <CardHeader>
-                  <CardTitle>Inscriptions</CardTitle>
-                  <CardDescription>Dernières inscriptions des étudiants</CardDescription>
+                  <CardTitle>{t('enrollments.title')}</CardTitle>
+                  <CardDescription>{t('enrollments.subtitle')}</CardDescription>
                 </CardHeader>
                 <CardContent>
                   {enrollmentsLoading ? (
-                    <p className="text-muted-foreground">Chargement...</p>
+                    <p className="text-muted-foreground">{t('common.loading')}</p>
                   ) : enrollments.length === 0 ? (
-                    <p className="text-muted-foreground">Aucune inscription trouvée.</p>
+                    <p className="text-muted-foreground">{t('enrollments.none')}</p>
                   ) : (
                     <div className="space-y-3">
                       {enrollments.map((en) => (
                         <div key={en.id} className="border rounded-md p-3 flex items-center justify-between">
                           <div className="min-w-0">
-                            <div className="font-medium truncate">{en.courses?.title ?? 'Cours inconnu'}</div>
+                            <div className="font-medium truncate">{en.courses?.title ?? t('enrollments.unknownCourse')}</div>
                             <div className="text-xs text-muted-foreground truncate">
-                              {(en.profiles?.first_name || en.profiles?.last_name) ? `${en.profiles?.first_name ?? ''} ${en.profiles?.last_name ?? ''}`.trim() : (en.profiles?.email ?? 'Utilisateur')}
+                              {(en.profiles?.first_name || en.profiles?.last_name) ? `${en.profiles?.first_name ?? ''} ${en.profiles?.last_name ?? ''}`.trim() : (en.profiles?.email ?? t('enrollments.user'))}
                             </div>
                           </div>
                           <div className="flex items-center gap-4">
@@ -680,24 +677,24 @@ export default function AdminDashboard() {
             <TabsContent value="orders">
               <Card>
                 <CardHeader>
-                  <CardTitle>Commandes & Paiements</CardTitle>
-                  <CardDescription>Suivi des commandes récentes</CardDescription>
+                  <CardTitle>{t('orders.title')}</CardTitle>
+                  <CardDescription>{t('orders.subtitle')}</CardDescription>
                 </CardHeader>
                 <CardContent>
                   {ordersLoading ? (
-                    <p className="text-muted-foreground">Chargement...</p>
+                    <p className="text-muted-foreground">{t('common.loading')}</p>
                   ) : orders.length === 0 ? (
-                    <p className="text-muted-foreground">Aucune commande trouvée.</p>
+                    <p className="text-muted-foreground">{t('orders.none')}</p>
                   ) : (
                     <div className="space-y-3">
                       {orders.map((o) => (
                         <div key={o.id} className="border rounded-md p-3 flex items-center justify-between">
                           <div className="min-w-0">
                             <div className="font-medium truncate">
-                              {(o.courses?.title ?? 'Cours inconnu')}
+                              {(o.courses?.title ?? t('orders.unknownCourse'))}
                             </div>
                             <div className="text-xs text-muted-foreground truncate">
-                              {(o.profiles?.first_name || o.profiles?.last_name) ? `${o.profiles?.first_name ?? ''} ${o.profiles?.last_name ?? ''}`.trim() : (o.profiles?.email ?? 'Utilisateur')}
+                              {(o.profiles?.first_name || o.profiles?.last_name) ? `${o.profiles?.first_name ?? ''} ${o.profiles?.last_name ?? ''}`.trim() : (o.profiles?.email ?? t('orders.user'))}
                             </div>
                           </div>
                           <div className="flex items-center gap-4">
@@ -723,14 +720,14 @@ export default function AdminDashboard() {
               <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
                 <Card>
                   <CardHeader>
-                    <CardTitle>Gestion des rôles</CardTitle>
-                    <CardDescription>Attribuer un rôle aux utilisateurs</CardDescription>
+                    <CardTitle>{t('settings.roles.title')}</CardTitle>
+                    <CardDescription>{t('settings.roles.subtitle')}</CardDescription>
                   </CardHeader>
                   <CardContent>
                     {usersLoading ? (
-                      <p className="text-muted-foreground">Chargement...</p>
+                      <p className="text-muted-foreground">{t('common.loading')}</p>
                     ) : users.length === 0 ? (
-                      <p className="text-muted-foreground">Aucun utilisateur.</p>
+                      <p className="text-muted-foreground">{t('users.none')}</p>
                     ) : (
                       <div className="divide-y">
                         {users.map((u) => (
@@ -748,11 +745,13 @@ export default function AdminDashboard() {
                                 onChange={(e) => updateUserRole(u.id, e.target.value as any)}
                                 disabled={!!rolesSaving[u.id]}
                               >
-                                <option value="student">Étudiant</option>
-                                <option value="instructor">Instructeur</option>
-                                <option value="admin">Admin</option>
+                                <option value="student">{t('roles.student')}</option>
+                                <option value="instructor">{t('roles.instructor')}</option>
+                                <option value="admin">{t('roles.admin')}</option>
                               </select>
-                              <Button size="sm" variant="outline" disabled> {rolesSaving[u.id] ? '...' : 'OK'} </Button>
+                              <Button size="sm" variant="outline" disabled>
+                                {rolesSaving[u.id] ? '...' : t('common.ok')}
+                              </Button>
                             </div>
                           </div>
                         ))}
@@ -763,31 +762,31 @@ export default function AdminDashboard() {
 
                 <Card>
                   <CardHeader>
-                    <CardTitle>Préférences utilisateur</CardTitle>
-                    <CardDescription>Thème, langue, notifications email</CardDescription>
+                    <CardTitle>{t('settings.prefs.title')}</CardTitle>
+                    <CardDescription>{t('settings.prefs.subtitle')}</CardDescription>
                   </CardHeader>
                   <CardContent className="space-y-4">
                     <div className="space-y-1">
-                      <label className="text-sm font-medium">Thème</label>
+                      <label className="text-sm font-medium">{t('settings.theme')}</label>
                       <select className="border rounded px-2 py-1" value={settingsTheme} onChange={(e) => setSettingsTheme(e.target.value as any)}>
-                        <option value="system">Système</option>
-                        <option value="light">Clair</option>
-                        <option value="dark">Sombre</option>
+                        <option value="system">{t('settings.theme.system')}</option>
+                        <option value="light">{t('settings.theme.light')}</option>
+                        <option value="dark">{t('settings.theme.dark')}</option>
                       </select>
                     </div>
                     <div className="space-y-1">
-                      <label className="text-sm font-medium">Langue</label>
+                      <label className="text-sm font-medium">{t('settings.language')}</label>
                       <select className="border rounded px-2 py-1" value={settingsLocale} onChange={(e) => setSettingsLocale(e.target.value as any)}>
-                        <option value="fr">Français</option>
-                        <option value="en">English</option>
+                        <option value="fr">{t('languages.fr')}</option>
+                        <option value="en">{t('languages.en')}</option>
                       </select>
                     </div>
                     <div className="flex items-center gap-2">
                       <input id="emailNotif" type="checkbox" checked={settingsEmailNotif} onChange={(e) => setSettingsEmailNotif(e.target.checked)} />
-                      <label htmlFor="emailNotif" className="text-sm">Notifications email</label>
+                      <label htmlFor="emailNotif" className="text-sm">{t('settings.notifications')}</label>
                     </div>
                     <div>
-                      <Button onClick={saveUserSettings} disabled={settingsSaving || settingsLoading}>{settingsSaving ? 'Enregistrement...' : 'Enregistrer'}</Button>
+                      <Button onClick={saveUserSettings} disabled={settingsSaving || settingsLoading}>{settingsSaving ? t('common.saving') : t('common.save')}</Button>
                     </div>
                   </CardContent>
                 </Card>

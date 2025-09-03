@@ -7,6 +7,7 @@ import { Input } from '@/components/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
+import { useTranslation } from 'react-i18next'
 
 interface Category { id: string; name: string }
 interface CourseItem {
@@ -19,6 +20,7 @@ interface CourseItem {
 }
 
 export default function CoursesList() {
+  const { t } = useTranslation()
   const [searchParams, setSearchParams] = useSearchParams()
   const [loading, setLoading] = useState(true)
   const [query, setQuery] = useState(searchParams.get('q') || '')
@@ -69,17 +71,17 @@ export default function CoursesList() {
       <div className="p-8 space-y-6 max-w-6xl mx-auto">
         <div className="flex flex-wrap gap-4 items-end">
           <div className="flex-1 min-w-[240px]">
-            <label className="text-sm font-medium mb-1 block">Rechercher</label>
-            <Input placeholder="Titre du cours" value={query} onChange={(e) => setQuery(e.target.value)} />
+            <label className="text-sm font-medium mb-1 block">{t('courses.list.searchLabel')}</label>
+            <Input placeholder={t('courses.list.searchPlaceholder')} value={query} onChange={(e) => setQuery(e.target.value)} />
           </div>
           <div className="w-[260px]">
-            <label className="text-sm font-medium mb-1 block">Catégorie</label>
+            <label className="text-sm font-medium mb-1 block">{t('courses.list.categoryLabel')}</label>
             <Select value={category || 'all'} onValueChange={(v) => setCategory(v === 'all' ? '' : v)}>
               <SelectTrigger>
-                <SelectValue placeholder="Toutes les catégories" />
+                <SelectValue placeholder={t('courses.list.categoryPlaceholder')} />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="all">Toutes</SelectItem>
+                <SelectItem value="all">{t('courses.list.categoryAll')}</SelectItem>
                 {categories.map(cat => (
                   <SelectItem key={cat.id} value={cat.id}>{cat.name}</SelectItem>
                 ))}
@@ -89,7 +91,7 @@ export default function CoursesList() {
         </div>
 
         {loading ? (
-          <p>Chargement...</p>
+          <p>{t('common.loading')}</p>
         ) : (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
             {filteredCourses.map(c => (
@@ -104,17 +106,17 @@ export default function CoursesList() {
                 </CardHeader>
                 <CardContent className="flex items-center justify-between">
                   <div className="space-x-2">
-                    {c.level && <Badge variant="secondary">{c.level}</Badge>}
-                    {typeof c.price === 'number' && <Badge>{c.price} FCFA</Badge>}
+                    {c.level && <Badge variant="secondary">{t(`levels.${c.level}`, { defaultValue: t('levels.undefined') })}</Badge>}
+                    {typeof c.price === 'number' && <Badge>{c.price} {t('currency.fcfa')}</Badge>}
                   </div>
                   <Button asChild>
-                    <Link to={`/courses/${c.id}`}>Voir</Link>
+                    <Link to={`/courses/${c.id}`}>{t('courses.list.view')}</Link>
                   </Button>
                 </CardContent>
               </Card>
             ))}
             {filteredCourses.length === 0 && (
-              <p>Aucun cours trouvé.</p>
+              <p>{t('courses.list.empty')}</p>
             )}
           </div>
         )}

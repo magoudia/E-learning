@@ -10,6 +10,7 @@ import { useAuth } from '@/hooks/useAuth'
 import Layout from '@/components/Layout'
 import { BookOpen, Play, Award, Clock, Search, Star } from 'lucide-react'
 import { useToast } from '@/hooks/use-toast'
+import { useTranslation } from 'react-i18next'
 
 interface StudentStats {
   enrolledCourses: number
@@ -34,6 +35,7 @@ export default function StudentDashboard() {
   const { profile } = useAuth()
   const { toast } = useToast()
   const navigate = useNavigate()
+  const { t } = useTranslation()
   const [stats, setStats] = useState<StudentStats>({
     enrolledCourses: 0,
     completedCourses: 0,
@@ -148,10 +150,10 @@ export default function StudentDashboard() {
 
   const getLevelText = (level: string) => {
     switch (level) {
-      case 'beginner': return 'Débutant'
-      case 'intermediate': return 'Intermédiaire'
-      case 'advanced': return 'Avancé'
-      default: return 'Non défini'
+      case 'beginner': return t('levels.beginner')
+      case 'intermediate': return t('levels.intermediate')
+      case 'advanced': return t('levels.advanced')
+      default: return t('levels.undefined')
     }
   }
 
@@ -161,15 +163,15 @@ export default function StudentDashboard() {
         {/* Header */}
         <div className="flex justify-between items-center">
           <div>
-            <h1 className="text-3xl font-bold">Mon espace d'apprentissage</h1>
+            <h1 className="text-3xl font-bold">{t('student.header.title')}</h1>
             <p className="text-muted-foreground mt-1">
-              Continuez votre parcours de formation
+              {t('student.header.subtitle')}
             </p>
           </div>
           <Button asChild>
             <Link to="/courses">
               <Search className="h-4 w-4 mr-2" />
-              Explorer les cours
+              {t('student.header.exploreButton')}
             </Link>
           </Button>
         </div>
@@ -178,46 +180,46 @@ export default function StudentDashboard() {
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
           <Card>
             <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-              <CardTitle className="text-sm font-medium">Cours inscrits</CardTitle>
+              <CardTitle className="text-sm font-medium">{t('student.stats.enrolled.title')}</CardTitle>
               <BookOpen className="h-4 w-4 text-muted-foreground" />
             </CardHeader>
             <CardContent>
               <div className="text-2xl font-bold">{loading ? '...' : stats.enrolledCourses}</div>
               <p className="text-xs text-muted-foreground">
-                Cours en cours
+                {t('student.stats.enrolled.subtitle')}
               </p>
             </CardContent>
           </Card>
 
           <Card>
             <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-              <CardTitle className="text-sm font-medium">Cours terminés</CardTitle>
+              <CardTitle className="text-sm font-medium">{t('student.stats.completed.title')}</CardTitle>
               <Award className="h-4 w-4 text-muted-foreground" />
             </CardHeader>
             <CardContent>
               <div className="text-2xl font-bold">{loading ? '...' : stats.completedCourses}</div>
               <p className="text-xs text-muted-foreground">
-                Certificats obtenus
+                {t('student.stats.completed.subtitle')}
               </p>
             </CardContent>
           </Card>
 
           <Card>
             <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-              <CardTitle className="text-sm font-medium">Temps d'étude</CardTitle>
+              <CardTitle className="text-sm font-medium">{t('student.stats.studyTime.title')}</CardTitle>
               <Clock className="h-4 w-4 text-muted-foreground" />
             </CardHeader>
             <CardContent>
               <div className="text-2xl font-bold">{loading ? '...' : stats.totalWatchTime}h</div>
               <p className="text-xs text-muted-foreground">
-                Ce mois-ci
+                {t('student.stats.studyTime.subtitle')}
               </p>
             </CardContent>
           </Card>
 
           <Card>
             <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-              <CardTitle className="text-sm font-medium">Progression</CardTitle>
+              <CardTitle className="text-sm font-medium">{t('student.stats.progress.title')}</CardTitle>
               <Star className="h-4 w-4 text-muted-foreground" />
             </CardHeader>
             <CardContent>
@@ -225,7 +227,7 @@ export default function StudentDashboard() {
                 {loading ? '...' : stats.enrolledCourses > 0 ? Math.round((stats.completedCourses / stats.enrolledCourses) * 100) : 0}%
               </div>
               <p className="text-xs text-muted-foreground">
-                Taux de completion
+                {t('student.stats.progress.subtitle')}
               </p>
             </CardContent>
           </Card>
@@ -234,17 +236,17 @@ export default function StudentDashboard() {
         {/* Main Content */}
         <Tabs defaultValue="courses" className="space-y-4">
           <TabsList>
-            <TabsTrigger value="courses">Mes cours</TabsTrigger>
-            <TabsTrigger value="discover">Découvrir</TabsTrigger>
-            <TabsTrigger value="achievements">Achievements</TabsTrigger>
+            <TabsTrigger value="courses">{t('student.tabs.courses')}</TabsTrigger>
+            <TabsTrigger value="discover">{t('student.tabs.discover')}</TabsTrigger>
+            <TabsTrigger value="achievements">{t('student.tabs.achievements')}</TabsTrigger>
           </TabsList>
 
           <TabsContent value="courses" className="space-y-4">
             <Card>
               <CardHeader>
-                <CardTitle>Continuer l'apprentissage</CardTitle>
+                <CardTitle>{t('student.courses.continue.title')}</CardTitle>
                 <CardDescription>
-                  Reprenez là où vous vous êtes arrêté
+                  {t('student.courses.continue.description')}
                 </CardDescription>
               </CardHeader>
               <CardContent>
@@ -266,26 +268,26 @@ export default function StudentDashboard() {
                           </div>
                           <h3 className="font-semibold mb-2 line-clamp-2">{course.title}</h3>
                           <p className="text-sm text-muted-foreground mb-2">
-                            par {course.instructor_name}
+                            {t('student.courses.by', { name: course.instructor_name })}
                           </p>
                           <div className="flex items-center gap-2 mb-3">
                             <Badge variant="secondary" className="text-xs">
                               {course.category_name}
                             </Badge>
-                            <Badge variant="outline" className={`text-xs ${getLevelColor(course.level)}`}>
+                            <Badge variant="outline" className={`text-xs ${getLevelColor(course.level)}` }>
                               {getLevelText(course.level)}
                             </Badge>
                           </div>
                           <div className="space-y-2">
                             <div className="flex justify-between text-sm">
-                              <span>Progression</span>
+                              <span>{t('student.courses.progress')}</span>
                               <span>{Math.round(course.progress)}%</span>
                             </div>
                             <Progress value={course.progress} className="h-2" />
                           </div>
                           <Button className="w-full mt-3" size="sm">
                             <Play className="h-4 w-4 mr-2" />
-                            Continuer
+                            {t('student.courses.continue.button')}
                           </Button>
                         </CardContent>
                       </Card>
@@ -294,12 +296,12 @@ export default function StudentDashboard() {
                 ) : (
                   <div className="text-center py-8">
                     <BookOpen className="h-12 w-12 text-muted-foreground mx-auto mb-4" />
-                    <h3 className="text-lg font-medium mb-2">Aucun cours inscrit</h3>
+                    <h3 className="text-lg font-medium mb-2">{t('student.courses.none.title')}</h3>
                     <p className="text-muted-foreground mb-4">
-                      Explorez notre catalogue pour commencer votre apprentissage
+                      {t('student.courses.none.description')}
                     </p>
                     <Button asChild>
-                      <Link to="/courses">Découvrir les cours</Link>
+                      <Link to="/courses">{t('student.courses.none.discoverButton')}</Link>
                     </Button>
                   </div>
                 )}
@@ -310,9 +312,9 @@ export default function StudentDashboard() {
           <TabsContent value="discover" className="space-y-4">
             <Card>
               <CardHeader>
-                <CardTitle>Cours recommandés</CardTitle>
+                <CardTitle>{t('student.discover.title')}</CardTitle>
                 <CardDescription>
-                  Découvrez de nouveaux cours adaptés à votre profil
+                  {t('student.discover.description')}
                 </CardDescription>
               </CardHeader>
               <CardContent>
@@ -324,7 +326,7 @@ export default function StudentDashboard() {
                           className="aspect-video bg-muted rounded-md mb-3 flex items-center justify-center cursor-pointer"
                           onClick={() => navigate(`/courses/${course.id}`)}
                           role="button"
-                          aria-label={`Ouvrir le cours ${course.title}`}
+                          aria-label={t('student.discover.ariaOpenCourse', { title: course.title })}
                         >
                           <Play className="h-8 w-8 text-muted-foreground" />
                         </div>
@@ -335,7 +337,7 @@ export default function StudentDashboard() {
                           {course.title}
                         </h3>
                         <p className="text-sm text-muted-foreground mb-2">
-                          par {course.instructor_name}
+                          {t('student.courses.by', { name: course.instructor_name })}
                         </p>
                         <div className="flex items-center gap-2 mb-3">
                           <Badge variant="secondary" className="text-xs">
@@ -351,7 +353,7 @@ export default function StudentDashboard() {
                           disabled={enrollingId === course.id}
                           onClick={async () => {
                             if (!profile?.id) {
-                              toast({ title: 'Connexion requise', description: 'Veuillez vous connecter pour vous inscrire à un cours.' })
+                              toast({ title: t('student.discover.enroll.loginRequiredTitle'), description: t('student.discover.enroll.loginRequiredDesc') })
                               navigate('/auth')
                               return
                             }
@@ -362,19 +364,19 @@ export default function StudentDashboard() {
                                 course_id: course.id,
                               })
                               if (error) {
-                                toast({ title: 'Inscription impossible', description: error.message })
+                                toast({ title: t('student.discover.enroll.cannotTitle'), description: error.message })
                                 return
                               }
-                              toast({ title: 'Inscription réussie', description: 'Vous êtes inscrit à ce cours.' })
+                              toast({ title: t('student.discover.enroll.successTitle'), description: t('student.discover.enroll.successDesc') })
                               navigate(`/courses/${course.id}`)
                             } catch (e: any) {
-                              toast({ title: 'Erreur', description: e?.message || 'Une erreur est survenue.' })
+                              toast({ title: t('common.error'), description: e?.message || t('common.unknownError') })
                             } finally {
                               setEnrollingId(null)
                             }
                           }}
                         >
-                          {enrollingId === course.id ? 'Inscription...' : "S'inscrire"}
+                          {enrollingId === course.id ? t('student.discover.enroll.buttonLoading') : t('student.discover.enroll.button')}
                         </Button>
                       </CardContent>
                     </Card>
@@ -387,17 +389,17 @@ export default function StudentDashboard() {
           <TabsContent value="achievements">
             <Card>
               <CardHeader>
-                <CardTitle>Mes achievements</CardTitle>
+                <CardTitle>{t('student.achievements.title')}</CardTitle>
                 <CardDescription>
-                  Vos accomplissements et certificats
+                  {t('student.achievements.description')}
                 </CardDescription>
               </CardHeader>
               <CardContent>
                 <div className="text-center py-8">
                   <Award className="h-12 w-12 text-muted-foreground mx-auto mb-4" />
-                  <h3 className="text-lg font-medium mb-2">Aucun certificat pour le moment</h3>
+                  <h3 className="text-lg font-medium mb-2">{t('student.achievements.noneTitle')}</h3>
                   <p className="text-muted-foreground">
-                    Terminez vos premiers cours pour obtenir des certificats
+                    {t('student.achievements.noneDesc')}
                   </p>
                 </div>
               </CardContent>
