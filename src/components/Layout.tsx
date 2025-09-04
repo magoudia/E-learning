@@ -1,4 +1,4 @@
-import { ReactNode } from 'react'
+import { ReactNode, useEffect, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
 import {
@@ -10,8 +10,9 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { useAuth } from '@/hooks/useAuth'
-import { LogOut, Settings, User } from 'lucide-react'
+import { LogOut, Settings, User, Bell } from 'lucide-react'
 import { Link } from 'react-router-dom'
+import { supabase } from '@/integrations/supabase/client'
 
 interface LayoutProps {
   children: ReactNode
@@ -19,6 +20,43 @@ interface LayoutProps {
 
 export default function Layout({ children }: LayoutProps) {
   const { profile, signOut } = useAuth()
+  const [unreadCount, setUnreadCount] = useState<number>(0)
+  const isAdmin = profile?.role === 'admin'
+
+  useEffect(() => {
+    let channel: ReturnType<typeof supabase.channel> | null = null
+    const fetchCount = async () => {
+      if (!profile?.id) return
+      const { count, error } = await supabase
+        .from('notification_recipients')
+        .select('id', { count: 'exact', head: true })
+        .eq('profile_id', profile.id)
+        .is('read_at', null)
+      if (!error && typeof count === 'number') {
+        setUnreadCount(count)
+      }
+    }
+    fetchCount()
+    // Realtime updates on inserts/updates for this user's rows
+    if (profile?.id) {
+      channel = supabase
+        .channel('notif_recips_' + profile.id)
+        .on(
+          'postgres_changes',
+          {
+            event: '*',
+            schema: 'public',
+            table: 'notification_recipients',
+            filter: `profile_id=eq.${profile.id}`,
+          },
+          () => fetchCount()
+        )
+        .subscribe()
+    }
+    return () => {
+      if (channel) supabase.removeChannel(channel)
+    }
+  }, [profile?.id])
 
   const getInitials = (firstName?: string | null, lastName?: string | null) => {
     return `${firstName?.[0] || ''}${lastName?.[0] || ''}`.toUpperCase() || 'U'
@@ -55,6 +93,17 @@ export default function Layout({ children }: LayoutProps) {
           </div>
 
           <div className="ml-auto flex items-center space-x-4">
+            {/* Notifications bell */}
+            <Link to={isAdmin ? '/admin/notifications' : '/profile'} className="relative inline-flex">
+              <Button variant="ghost" className="h-8 w-8 p-0" aria-label="Notifications">
+                <Bell className="h-5 w-5" />
+              </Button>
+              {unreadCount > 0 && (
+                <span className="absolute -top-1 -right-1 inline-flex items-center justify-center rounded-full bg-red-600 text-white text-[10px] h-4 min-w-[16px] px-1">
+                  {unreadCount > 99 ? '99+' : unreadCount}
+                </span>
+              )}
+            </Link>
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <Button variant="ghost" className="relative h-8 w-8 rounded-full">

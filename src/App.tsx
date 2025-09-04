@@ -20,6 +20,7 @@ import AdminCategories from "./pages/AdminCategories";
 import CourseWizard from "./pages/CourseWizard";
 import AdminUsers from "./pages/AdminUsers";
 import AdminCourses from "./pages/AdminCourses";
+import AdminNotifications from "./pages/AdminNotifications";
 import LessonQuizManage from "./pages/LessonQuizManage";
 import TakeQuiz from "./pages/TakeQuiz";
 import Profile from "./pages/Profile";
@@ -48,6 +49,7 @@ const App = () => (
             <Route path="/admin/courses" element={<RequireAuth><AdminCourses /></RequireAuth>} />
             <Route path="/admin/courses/new" element={<RequireAuth><CourseWizard /></RequireAuth>} />
             <Route path="/admin/users" element={<RequireAuth><AdminUsers /></RequireAuth>} />
+            <Route path="/admin/notifications" element={<RequireAuth><AdminNotifications /></RequireAuth>} />
             <Route path="/lessons/:id/quiz" element={<RequireAuth><LessonQuizManage /></RequireAuth>} />
             <Route path="/quiz/:id" element={<RequireAuth><TakeQuiz /></RequireAuth>} />
             <Route path="/profile" element={<RequireAuth><Profile /></RequireAuth>} />

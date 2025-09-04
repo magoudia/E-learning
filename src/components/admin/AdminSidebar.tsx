@@ -42,6 +42,7 @@ export default function AdminSidebar() {
           <Item to="/dashboard?tab=courses" matchTab="courses" icon={BookOpen} label="Cours" />
           <Item to="/dashboard?tab=enrollments" matchTab="enrollments" icon={GraduationCap} label="Inscriptions" />
           <Item to="/dashboard?tab=orders" matchTab="orders" icon={CreditCard} label="Commandes & Paiements" />
+          <Item to="/admin/notifications" icon={BookOpen} label="Notifications" />
         </Section>
 
         <Section title="Analytique">
