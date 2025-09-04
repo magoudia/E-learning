@@ -28,33 +28,36 @@ const Checkout = ({ success, cancel }: Props) => {
     return Number.isFinite(p) && p > 0 ? p : undefined;
   }, [price]);
 
+  // Ensure hooks are always called in the same order: move effect outside conditional renders
+  useEffect(() => {
+    if (!success) return;
+    // DEMO: crée directement l'inscription à l'arrivée sur la page succès
+    const enroll = async () => {
+      if (!courseId) return;
+      if (!user) {
+        navigate(`/auth`);
+        return;
+      }
+      if (!profile?.id) return;
+      try {
+        setEnrolling(true);
+        setError(null);
+        const { error } = await supabase.from('enrollments').insert({
+          user_id: profile.id,
+          course_id: courseId,
+        });
+        if (error) throw error;
+      } catch (e: any) {
+        setError(e?.message ?? 'Inscription échouée.');
+      } finally {
+        setEnrolling(false);
+      }
+    };
+    enroll();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [success, courseId, user?.id, profile?.id]);
+
   if (success) {
-    useEffect(() => {
-      // DEMO: crée directement l'inscription à l'arrivée sur la page succès
-      const enroll = async () => {
-        if (!courseId) return;
-        if (!user) {
-          navigate(`/auth`);
-          return;
-        }
-        if (!profile?.id) return;
-        try {
-          setEnrolling(true);
-          setError(null);
-          const { error } = await supabase.from('enrollments').insert({
-            student_id: profile.id,
-            course_id: courseId,
-          });
-          if (error) throw error;
-        } catch (e: any) {
-          setError(e?.message ?? 'Inscription échouée.');
-        } finally {
-          setEnrolling(false);
-        }
-      };
-      enroll();
-      // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [courseId, user?.id, profile?.id]);
     return (
       <div className="max-w-xl mx-auto p-6">
         <h1 className="text-2xl font-semibold mb-2">Paiement réussi</h1>

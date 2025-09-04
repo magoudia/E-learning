@@ -105,7 +105,7 @@ export type Database = {
           enrolled_at: string
           id: string
           progress: number | null
-          student_id: string
+          user_id: string
         }
         Insert: {
           completed_at?: string | null
@@ -113,7 +113,7 @@ export type Database = {
           enrolled_at?: string
           id?: string
           progress?: number | null
-          student_id: string
+          user_id: string
         }
         Update: {
           completed_at?: string | null
@@ -121,7 +121,7 @@ export type Database = {
           enrolled_at?: string
           id?: string
           progress?: number | null
-          student_id?: string
+          user_id?: string
         }
         Relationships: [
           {
@@ -132,8 +132,8 @@ export type Database = {
             referencedColumns: ["id"]
           },
           {
-            foreignKeyName: "enrollments_student_id_fkey"
-            columns: ["student_id"]
+            foreignKeyName: "enrollments_user_id_fkey"
+            columns: ["user_id"]
             isOneToOne: false
             referencedRelation: "profiles"
             referencedColumns: ["id"]

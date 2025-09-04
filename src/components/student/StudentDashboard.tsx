@@ -73,7 +73,7 @@ export default function StudentDashboard() {
             categories(name)
           )
         `)
-        .eq('student_id', profile.id)
+        .eq('user_id', profile.id)
 
       // Format enrolled courses
       const formattedEnrolled = enrollments?.map(enrollment => ({
@@ -92,7 +92,7 @@ export default function StudentDashboard() {
 
       // Fetch recommended courses (published courses not enrolled in)
       const enrolledCourseIds = formattedEnrolled.map(c => c.id)
-      const { data: recommended } = await supabase
+      let recommendedQuery = supabase
         .from('courses')
         .select(`
           id,
@@ -105,8 +105,13 @@ export default function StudentDashboard() {
           categories(name)
         `)
         .eq('is_published', true)
-        .not('id', 'in', `(${enrolledCourseIds.join(',') || 'null'})`)
-        .limit(6)
+
+      if (enrolledCourseIds.length > 0) {
+        const quoted = enrolledCourseIds.map(id => `"${id}"`).join(',')
+        recommendedQuery = recommendedQuery.not('id', 'in', `(${quoted})`)
+      }
+
+      const { data: recommended } = await recommendedQuery.limit(6)
 
       const formattedRecommended = recommended?.map(course => ({
         id: course.id,
@@ -360,7 +365,7 @@ export default function StudentDashboard() {
                             try {
                               setEnrollingId(course.id)
                               const { error } = await supabase.from('enrollments').insert({
-                                student_id: profile.id,
+                                user_id: profile.id,
                                 course_id: course.id,
                               })
                               if (error) {

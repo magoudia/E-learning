@@ -4,6 +4,7 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { BrowserRouter, Routes, Route } from "react-router-dom";
 import { AuthProvider } from "@/hooks/useAuth";
+import RequireAuth from "@/components/RequireAuth";
 import "./i18n";
 import Index from "./pages/Index";
 import Auth from "./pages/Auth";
@@ -36,23 +37,23 @@ const App = () => (
           <Routes>
             <Route path="/" element={<Index />} />
             <Route path="/auth" element={<Auth />} />
-            <Route path="/dashboard" element={<Dashboard />} />
-            <Route path="/courses/new" element={<CourseNew />} />
+            <Route path="/dashboard" element={<RequireAuth><Dashboard /></RequireAuth>} />
+            <Route path="/courses/new" element={<RequireAuth><CourseNew /></RequireAuth>} />
             <Route path="/courses" element={<CoursesList />} />
-            <Route path="/courses/:id" element={<CourseDetail />} />
-            <Route path="/me/courses" element={<MyCourses />} />
-            <Route path="/courses/:id/manage" element={<CourseStructureManage />} />
-            <Route path="/lessons/:id" element={<LessonView />} />
-            <Route path="/admin/categories" element={<AdminCategories />} />
-            <Route path="/admin/courses" element={<AdminCourses />} />
-            <Route path="/admin/courses/new" element={<CourseWizard />} />
-            <Route path="/admin/users" element={<AdminUsers />} />
-            <Route path="/lessons/:id/quiz" element={<LessonQuizManage />} />
-            <Route path="/quiz/:id" element={<TakeQuiz />} />
-            <Route path="/profile" element={<Profile />} />
-            <Route path="/checkout" element={<Checkout />} />
-            <Route path="/checkout/success" element={<Checkout success />} />
-            <Route path="/checkout/cancel" element={<Checkout cancel />} />
+            <Route path="/courses/:id" element={<RequireAuth><CourseDetail /></RequireAuth>} />
+            <Route path="/me/courses" element={<RequireAuth><MyCourses /></RequireAuth>} />
+            <Route path="/courses/:id/manage" element={<RequireAuth><CourseStructureManage /></RequireAuth>} />
+            <Route path="/lessons/:id" element={<RequireAuth><LessonView /></RequireAuth>} />
+            <Route path="/admin/categories" element={<RequireAuth><AdminCategories /></RequireAuth>} />
+            <Route path="/admin/courses" element={<RequireAuth><AdminCourses /></RequireAuth>} />
+            <Route path="/admin/courses/new" element={<RequireAuth><CourseWizard /></RequireAuth>} />
+            <Route path="/admin/users" element={<RequireAuth><AdminUsers /></RequireAuth>} />
+            <Route path="/lessons/:id/quiz" element={<RequireAuth><LessonQuizManage /></RequireAuth>} />
+            <Route path="/quiz/:id" element={<RequireAuth><TakeQuiz /></RequireAuth>} />
+            <Route path="/profile" element={<RequireAuth><Profile /></RequireAuth>} />
+            <Route path="/checkout" element={<RequireAuth><Checkout /></RequireAuth>} />
+            <Route path="/checkout/success" element={<RequireAuth><Checkout success /></RequireAuth>} />
+            <Route path="/checkout/cancel" element={<RequireAuth><Checkout cancel /></RequireAuth>} />
             {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
             <Route path="*" element={<NotFound />} />
           </Routes>

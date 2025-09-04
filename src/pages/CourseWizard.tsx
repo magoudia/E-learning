@@ -265,7 +265,7 @@ export default function CourseWizard() {
     const { data, error } = await supabase
       .from('lessons')
       .insert({ module_id: mid, title, order_index: nextIndex })
-      .select('id, title, duration_minutes, order_index, video_url, is_free, pdf_url')
+      .select('id, title, duration_minutes, order_index, video_url, is_free, pdf_url, content')
       .single()
     if (error) return toast({ title: t('common.error'), description: error.message, variant: 'destructive' })
     if (!data || typeof data !== 'object') {
@@ -273,6 +273,38 @@ export default function CourseWizard() {
     }
     const newLesson = data as Lesson
     setModules(ms => ms.map(m => m.id === mid ? { ...m, lessons: [...m.lessons, { ...newLesson }] } : m))
+
+    // Auto-créer un quiz après création de la leçon
+    try {
+      const { data: qdata, error: qErr } = await supabase
+        .from('quizzes')
+        .insert({
+          lesson_id: newLesson.id,
+          title: `${newLesson.title} - Quiz`,
+          description: null,
+          passing_score: 60,
+        })
+        .select('id')
+        .single()
+      if (!qErr && qdata?.id) {
+        // Créer une première question placeholder
+        await supabase
+          .from('quiz_questions')
+          .insert({
+            quiz_id: qdata.id,
+            question: 'Question 1',
+            options: ['Option 1', 'Option 2', 'Option 3', 'Option 4'],
+            correct_answer: 0,
+            order_index: 0,
+            points: 1,
+          })
+
+        toast({ title: 'Quiz créé automatiquement', description: `Un quiz (60% requis) et une première question ont été créés pour la leçon « ${newLesson.title} ». Vous pouvez les modifier dans l’onglet Quiz.` })
+      }
+    } catch (e: any) {
+      // En cas d'échec, ne pas bloquer le flux principal
+      console.error('Auto-create quiz failed:', e)
+    }
   }
 
   const addModule = async () => {
@@ -527,17 +559,23 @@ export default function CourseWizard() {
                                             </div>
                                             <div>
                                               <Label>{t('courseWizard.fields.content')}</Label>
-                                              <Textarea defaultValue={l.content ?? ''} onBlur={(e)=>{
-                                                const v=(e.target as HTMLTextAreaElement).value
-                                                supabase.from('lessons').update({ content: v }).eq('id', l.id)
-                                              }} />
+                                              <Textarea
+                                                value={l.content ?? ''}
+                                                onChange={(e)=>{
+                                                  const v = (e.target as HTMLTextAreaElement).value
+                                                  setModules(ms=>ms.map(mm=>mm.id!==m.id?mm:{...mm, lessons:mm.lessons.map(lll=>lll.id!==l.id?lll:{...lll, content:v})}))
+                                                }}
+                                                onBlur={(e)=>{
+                                                  const v = (e.target as HTMLTextAreaElement).value
+                                                  supabase.from('lessons').update({ content: v }).eq('id', l.id)
+                                                }}
+                                              />
                                             </div>
                                           </div>
                                           <div className="flex items-center gap-2 pt-6">
                                             <Checkbox id={`free-${l.id}`} checked={!!l.is_free} onCheckedChange={(checked)=>{
                                               const v = !!checked
                                               supabase.from('lessons').update({ is_free: v }).eq('id', l.id)
-                                              setModules(ms=>ms.map(mm=>mm.id!==m.id?mm:{...mm, lessons:mm.lessons.map(lll=>lll.id!==l.id?lll:{...lll, is_free:v})}))
                                             }} />
                                             <Label htmlFor={`free-${l.id}`}>{t('courseWizard.fields.freeLesson')}</Label>
                                           </div>

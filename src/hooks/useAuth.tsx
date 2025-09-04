@@ -33,6 +33,7 @@ export const useAuth = () => {
   if (context === undefined) {
     throw new Error('useAuth must be used within an AuthProvider')
   }
+
   return context
 }
 
@@ -42,6 +43,81 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
   const [profile, setProfile] = useState<Profile | null>(null)
   const [loading, setLoading] = useState(true)
   const { toast } = useToast()
+
+  // Device limiting (Option A)
+  const getOrCreateDeviceId = (): string | null => {
+    try {
+      if (typeof window === 'undefined') return null
+      const key = 'device_id'
+      let id = window.localStorage.getItem(key)
+      if (!id) {
+        // simple UUIDv4 generator
+        id = ([1e7] as any + -1e3 + -4e3 + -8e3 + -1e11).replace(/[018]/g, (c: any) =>
+          (c ^ (crypto.getRandomValues(new Uint8Array(1))[0] & (15 >> (c / 4)))).toString(16)
+        )
+        window.localStorage.setItem(key, id)
+      }
+      return id
+    } catch {
+      return null
+    }
+  }
+
+  const registerDeviceAndEnforceLimit = async (userId: string) => {
+    try {
+      const deviceId = getOrCreateDeviceId()
+      if (!deviceId) return
+      // Get profile id
+      const { data: prof, error: pErr } = await supabase
+        .from('profiles')
+        .select('id')
+        .eq('user_id', userId)
+        .single()
+      if (pErr || !prof?.id) return
+
+      // Upsert current device
+      const userAgent = typeof navigator !== 'undefined' ? navigator.userAgent : null
+      await (supabase as any)
+        .from('user_devices')
+        .upsert({
+          profile_id: prof.id,
+          device_id: deviceId,
+          user_agent: userAgent,
+          last_seen: new Date().toISOString(),
+        }, { onConflict: 'profile_id,device_id' })
+
+      // Fetch max devices from user_settings (optional), default to 2
+      let maxDevices = 2
+      const { data: settings } = await (supabase as any)
+        .from('user_settings')
+        .select('max_devices')
+        .eq('profile_id', prof.id)
+        .maybeSingle()
+      if (settings?.max_devices && Number.isFinite(settings.max_devices)) {
+        maxDevices = Math.max(1, Math.floor(settings.max_devices))
+      }
+
+      // Count devices
+      const { data: devices } = await (supabase as any)
+        .from('user_devices')
+        .select('device_id, last_seen')
+        .eq('profile_id', prof.id)
+      const deviceCount = (devices?.length ?? 0)
+
+      // Enforce: if current device is new and we exceed limit, sign out
+      // We already upserted current device, so enforcement just checks count
+      if (deviceCount > maxDevices) {
+        toast({
+          title: 'Trop d\'appareils connectés',
+          description: `Limite autorisée: ${maxDevices}. Déconnexion effectuée. Veuillez vous reconnecter sur l\'appareil souhaité.`,
+          variant: 'destructive'
+        })
+        await supabase.auth.signOut()
+      }
+    } catch (_) {
+      // en cas d'erreur, ne pas bloquer la navigation
+    }
+  }
 
   const applyUserLocale = async (userId: string) => {
     try {
@@ -104,6 +180,8 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
           setTimeout(() => {
             applyUserLocale(session.user!.id)
           }, 0)
+          // register device and enforce limit
+          registerDeviceAndEnforceLimit(session.user.id)
         } else {
           setProfile(null)
         }
@@ -113,13 +191,16 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
     )
 
     // Get initial session
-    supabase.auth.getSession().then(({ data: { session } }) => {
+    supabase.auth.getSession().then(async ({ data: { session } }) => {
       setSession(session)
       setUser(session?.user ?? null)
       
       if (session?.user) {
-        fetchProfile(session.user.id)
-        applyUserLocale(session.user.id)
+        await Promise.allSettled([
+          fetchProfile(session.user.id),
+          applyUserLocale(session.user.id),
+          registerDeviceAndEnforceLimit(session.user.id)
+        ])
       }
       
       setLoading(false)

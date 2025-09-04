@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Navigate } from 'react-router-dom'
+import { Navigate, useLocation } from 'react-router-dom'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -11,10 +11,12 @@ import { BookOpen, Users, GraduationCap } from 'lucide-react'
 export default function Auth() {
   const { user, signIn, signUp, loading } = useAuth()
   const [isLoading, setIsLoading] = useState(false)
+  const location = useLocation()
+  const from = (location.state as any)?.from?.pathname ?? '/dashboard'
 
-  // Redirect if already authenticated
+  // Redirect if already authenticated (back to the original route if any)
   if (user && !loading) {
-    return <Navigate to="/dashboard" replace />
+    return <Navigate to={from} replace />
   }
 
   const handleSignIn = async (e: React.FormEvent<HTMLFormElement>) => {
