@@ -1,11 +1,56 @@
-import { Navigate } from 'react-router-dom'
+import { Navigate, Link, useNavigate } from 'react-router-dom'
+import { useEffect, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { useAuth } from '@/hooks/useAuth'
 import { BookOpen, Users, Award, ArrowRight, Play, Star, Clock } from 'lucide-react'
+import { supabase } from '@/integrations/supabase/client'
+
+interface HomeCourseItem {
+  id: string
+  title: string
+  thumbnail_url: string | null
+  level: string | null
+  price: number | null
+}
 
 const Index = () => {
   const { user, loading } = useAuth()
+  const [homeCourses, setHomeCourses] = useState<HomeCourseItem[]>([])
+  const [loadingCourses, setLoadingCourses] = useState<boolean>(true)
+  const navigate = useNavigate()
+
+  const handleViewAll = () => {
+    if (user) {
+      navigate('/courses')
+    } else {
+      navigate('/auth', { state: { from: '/courses' }, replace: true })
+    }
+  }
+
+  useEffect(() => {
+    const load = async () => {
+      try {
+        setLoadingCourses(true)
+        const { data } = await supabase
+          .from('courses')
+          .select('id, title, thumbnail_url, level, price, is_published')
+          .eq('is_published', true)
+          .order('created_at', { ascending: false })
+          .limit(6)
+        setHomeCourses((data || []).map((c: any) => ({
+          id: c.id,
+          title: c.title,
+          thumbnail_url: c.thumbnail_url ?? null,
+          level: c.level ?? null,
+          price: c.price ?? null,
+        })))
+      } finally {
+        setLoadingCourses(false)
+      }
+    }
+    load()
+  }, [])
 
   // Redirect authenticated users to dashboard
   if (user && !loading) {
@@ -67,6 +112,60 @@ const Index = () => {
             </Button>
           </div>
         </div>
+      </section>
+
+      {/* Courses Section */}
+      <section className="container mx-auto px-4 py-16">
+        <div className="flex items-center justify-between mb-6">
+          <div>
+            <h2 className="text-3xl font-bold">Cours populaires</h2>
+            <p className="text-muted-foreground">Découvrez nos derniers cours publiés</p>
+          </div>
+          <Button variant="outline" onClick={handleViewAll}>Voir tout</Button>
+        </div>
+
+        {loadingCourses ? (
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+            {[...Array(6)].map((_, i) => (
+              <div key={i} className="animate-pulse">
+                <div className="w-full h-40 bg-muted rounded" />
+                <div className="h-4 bg-muted rounded mt-3 w-2/3" />
+                <div className="h-3 bg-muted rounded mt-2 w-1/3" />
+              </div>
+            ))}
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+            {homeCourses.map(c => (
+              <Card key={c.id} className="overflow-hidden hover:shadow-md transition-shadow">
+                {c.thumbnail_url ? (
+                  <img src={c.thumbnail_url} alt={c.title} className="w-full h-40 object-cover" />
+                ) : (
+                  <div className="w-full h-40 bg-muted" />
+                )}
+                <CardHeader className="pb-2">
+                  <CardTitle className="line-clamp-2 text-base">{c.title}</CardTitle>
+                </CardHeader>
+                <CardContent className="flex items-center justify-between text-sm">
+                  <div className="text-muted-foreground">
+                    {c.level ?? '—'}
+                  </div>
+                  <div className="font-medium">
+                    {typeof c.price === 'number' ? `${c.price.toLocaleString('fr-FR')} CFA` : 'Gratuit'}
+                  </div>
+                </CardContent>
+                <CardContent className="pt-0">
+                  <Button asChild className="w-full">
+                    <Link to={`/courses/${c.id}`}>Voir le cours</Link>
+                  </Button>
+                </CardContent>
+              </Card>
+            ))}
+            {homeCourses.length === 0 && (
+              <div className="text-muted-foreground">Aucun cours publié pour le moment.</div>
+            )}
+          </div>
+        )}
       </section>
 
       {/* Features Section */}
