@@ -12,7 +12,8 @@ export default function Auth() {
   const { user, signIn, signUp, loading } = useAuth()
   const [isLoading, setIsLoading] = useState(false)
   const location = useLocation()
-  const from = (location.state as any)?.from?.pathname ?? '/dashboard'
+  const rawFrom = (location.state as any)?.from
+  const from = typeof rawFrom === 'string' ? rawFrom : (rawFrom?.pathname ?? '/dashboard')
 
   // Redirect if already authenticated (back to the original route if any)
   if (user && !loading) {
@@ -40,8 +41,9 @@ export default function Auth() {
     const password = formData.get('password') as string
     const firstName = formData.get('firstName') as string
     const lastName = formData.get('lastName') as string
+    const phone = (formData.get('phone') as string) || undefined
     
-    await signUp(email, password, firstName, lastName)
+    await signUp(email, password, firstName, lastName, phone)
     setIsLoading(false)
   }
 
@@ -137,6 +139,20 @@ export default function Auth() {
                         required
                       />
                     </div>
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="phone">Numéro de téléphone</Label>
+                    <Input
+                      id="phone"
+                      name="phone"
+                      type="tel"
+                      inputMode="tel"
+                      required
+                      pattern="^\+?[1-9]\d{7,14}$"
+                      title="Format international (E.164). Ex: +22507123456, +221770000000"
+                      placeholder="Ex: +22507123456"
+                    />
+                    <p className="text-xs text-muted-foreground">Utilisez le format international: + indicatif pays puis numéro (sans espaces).</p>
                   </div>
                   <div className="space-y-2">
                     <Label htmlFor="email">Email</Label>
