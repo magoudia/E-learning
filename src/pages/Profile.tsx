@@ -24,12 +24,12 @@ export default function Profile() {
 
   useEffect(() => {
     const load = async () => {
-      if (!user) return
+      if (!user || !profile?.id) return
       // Charger profil de base
       const { data, error } = await supabase
         .from('profiles')
         .select('id, avatar_url, email, first_name, last_name, role, username')
-        .eq('id', profile?.id)
+        .eq('id', profile.id)
         .maybeSingle()
       if (error) {
         toast({ title: 'Erreur', description: error.message, variant: 'destructive' })

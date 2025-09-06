@@ -11,7 +11,7 @@ import {
 } from '@/components/ui/dropdown-menu'
 import { useAuth } from '@/hooks/useAuth'
 import { LogOut, Settings, User, Bell } from 'lucide-react'
-import { Link } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { supabase } from '@/integrations/supabase/client'
 
 interface LayoutProps {
@@ -19,9 +19,10 @@ interface LayoutProps {
 }
 
 export default function Layout({ children }: LayoutProps) {
-  const { profile, signOut } = useAuth()
+  const { user, profile, signOut } = useAuth()
   const [unreadCount, setUnreadCount] = useState<number>(0)
   const isAdmin = profile?.role === 'admin'
+  const navigate = useNavigate()
 
   useEffect(() => {
     let channel: ReturnType<typeof supabase.channel> | null = null
@@ -80,7 +81,7 @@ export default function Layout({ children }: LayoutProps) {
       {/* Header */}
       <header className="border-b bg-card">
         <div className="flex h-16 items-center px-4">
-          <div className="flex items-center space-x-4">
+          <Link to="/dashboard" className="flex items-center space-x-4">
             <span className="logo-badge--brand animate-onload-up">
               <img src="/logo.jpg" alt="IAI - Learning" className="brand-logo brand-logo--invert" />
             </span>
@@ -90,11 +91,19 @@ export default function Layout({ children }: LayoutProps) {
                 {getRoleBadge(profile?.role || 'student')}
               </p>
             </div>
-          </div>
+          </Link>
 
           <div className="ml-auto flex items-center space-x-4">
+            {/* Catalogue */}
+            <Button
+              variant="ghost"
+              className="h-8 px-2"
+              onClick={() => navigate('/courses')}
+            >
+              Catalogue
+            </Button>
             {/* Notifications bell */}
-            <Link to={isAdmin ? '/admin/notifications' : '/profile'} className="relative inline-flex">
+            <Link to={isAdmin ? '/admin/notifications' : '/notifications'} className="relative inline-flex">
               <Button variant="ghost" className="h-8 w-8 p-0" aria-label="Notifications">
                 <Bell className="h-5 w-5" />
               </Button>

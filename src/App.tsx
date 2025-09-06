@@ -25,6 +25,7 @@ import LessonQuizManage from "./pages/LessonQuizManage";
 import TakeQuiz from "./pages/TakeQuiz";
 import Profile from "./pages/Profile";
 import Checkout from "./pages/Checkout";
+import Notifications from "./pages/Notifications";
 
 const queryClient = new QueryClient();
 
@@ -41,7 +42,7 @@ const App = () => (
             <Route path="/dashboard" element={<RequireAuth><Dashboard /></RequireAuth>} />
             <Route path="/courses/new" element={<RequireAuth><CourseNew /></RequireAuth>} />
             <Route path="/courses" element={<CoursesList />} />
-            <Route path="/courses/:id" element={<RequireAuth><CourseDetail /></RequireAuth>} />
+            <Route path="/courses/:id" element={<CourseDetail />} />
             <Route path="/me/courses" element={<RequireAuth><MyCourses /></RequireAuth>} />
             <Route path="/courses/:id/manage" element={<RequireAuth><CourseStructureManage /></RequireAuth>} />
             <Route path="/lessons/:id" element={<RequireAuth><LessonView /></RequireAuth>} />
@@ -52,6 +53,7 @@ const App = () => (
             <Route path="/admin/notifications" element={<RequireAuth><AdminNotifications /></RequireAuth>} />
             <Route path="/lessons/:id/quiz" element={<RequireAuth><LessonQuizManage /></RequireAuth>} />
             <Route path="/quiz/:id" element={<RequireAuth><TakeQuiz /></RequireAuth>} />
+            <Route path="/notifications" element={<RequireAuth><Notifications /></RequireAuth>} />
             <Route path="/profile" element={<RequireAuth><Profile /></RequireAuth>} />
             <Route path="/checkout" element={<RequireAuth><Checkout /></RequireAuth>} />
             <Route path="/checkout/success" element={<RequireAuth><Checkout success /></RequireAuth>} />

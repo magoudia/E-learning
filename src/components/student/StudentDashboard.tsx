@@ -46,6 +46,7 @@ export default function StudentDashboard() {
   const [recommendedCourses, setRecommendedCourses] = useState<Course[]>([])
   const [loading, setLoading] = useState(true)
   const [enrollingId, setEnrollingId] = useState<string | null>(null)
+  const [lastVisitedByCourse, setLastVisitedByCourse] = useState<Record<string, string>>({})
 
   useEffect(() => {
     if (profile?.id) {
@@ -89,6 +90,32 @@ export default function StudentDashboard() {
       })) || []
 
       setEnrolledCourses(formattedEnrolled)
+
+      // Fetch last visited lesson per enrolled course (if any)
+      if (formattedEnrolled.length > 0 && profile?.id) {
+        try {
+          const { data: lp } = await supabase
+            .from('lesson_progress')
+            .select('lesson_id, last_visited_at, lessons:lesson_id(id, module_id, modules:module_id(course_id))')
+            .eq('student_id', profile.id)
+            .not('last_visited_at', 'is', null)
+            .order('last_visited_at', { ascending: false })
+
+          const map: Record<string, string> = {}
+          ;(lp || []).forEach((row: any) => {
+            const cid = row?.lessons?.modules?.course_id
+            const lid = row?.lesson_id
+            if (cid && lid && !(cid in map)) {
+              map[cid] = lid
+            }
+          })
+          setLastVisitedByCourse(map)
+        } catch (e) {
+          setLastVisitedByCourse({})
+        }
+      } else {
+        setLastVisitedByCourse({})
+      }
 
       // Fetch recommended courses (published courses not enrolled in)
       const enrolledCourseIds = formattedEnrolled.map(c => c.id)
@@ -290,9 +317,11 @@ export default function StudentDashboard() {
                             </div>
                             <Progress value={course.progress} className="h-2" />
                           </div>
-                          <Button className="w-full mt-3" size="sm">
-                            <Play className="h-4 w-4 mr-2" />
-                            {t('student.courses.continue.button')}
+                          <Button asChild className="w-full mt-3" size="sm">
+                            <Link to={lastVisitedByCourse[course.id] ? `/lessons/${lastVisitedByCourse[course.id]}` : `/courses/${course.id}`}>
+                              <Play className="h-4 w-4 mr-2" />
+                              {t('student.courses.continue.button')}
+                            </Link>
                           </Button>
                         </CardContent>
                       </Card>
@@ -327,14 +356,23 @@ export default function StudentDashboard() {
                   {recommendedCourses.map(course => (
                     <Card key={course.id} className="hover:shadow-md transition-shadow">
                       <CardContent className="p-4">
-                        <div
-                          className="aspect-video bg-muted rounded-md mb-3 flex items-center justify-center cursor-pointer"
-                          onClick={() => navigate(`/courses/${course.id}`)}
-                          role="button"
-                          aria-label={t('student.discover.ariaOpenCourse', { title: course.title })}
-                        >
-                          <Play className="h-8 w-8 text-muted-foreground" />
-                        </div>
+                        {course.thumbnail_url ? (
+                          <img
+                            src={course.thumbnail_url}
+                            alt={course.title}
+                            className="aspect-video w-full object-cover rounded-md mb-3 cursor-pointer"
+                            onClick={() => navigate(`/courses/${course.id}`)}
+                          />
+                        ) : (
+                          <div
+                            className="aspect-video bg-muted rounded-md mb-3 flex items-center justify-center cursor-pointer"
+                            onClick={() => navigate(`/courses/${course.id}`)}
+                            role="button"
+                            aria-label={t('student.discover.ariaOpenCourse', { title: course.title })}
+                          >
+                            <Play className="h-8 w-8 text-muted-foreground" />
+                          </div>
+                        )}
                         <h3
                           className="font-semibold mb-2 line-clamp-2 cursor-pointer hover:underline"
                           onClick={() => navigate(`/courses/${course.id}`)}

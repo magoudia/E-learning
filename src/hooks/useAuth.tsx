@@ -86,16 +86,9 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
           last_seen: new Date().toISOString(),
         }, { onConflict: 'profile_id,device_id' })
 
-      // Fetch max devices from user_settings (optional), default to 2
-      let maxDevices = 2
-      const { data: settings } = await (supabase as any)
-        .from('user_settings')
-        .select('max_devices')
-        .eq('profile_id', prof.id)
-        .maybeSingle()
-      if (settings?.max_devices && Number.isFinite(settings.max_devices)) {
-        maxDevices = Math.max(1, Math.floor(settings.max_devices))
-      }
+      // Max devices: utiliser une valeur par défaut locale (2). Si vous ajoutez la colonne plus tard,
+      // vous pourrez la lire ici. Pour l'instant, éviter les erreurs 400 dues à une colonne inexistante.
+      const maxDevices = 2
 
       // Count devices
       const { data: devices } = await (supabase as any)

@@ -10,7 +10,7 @@ import { useToast } from '@/hooks/use-toast'
 import { Lock } from 'lucide-react'
 
 interface Lesson { id: string; title: string; duration_minutes: number | null; is_free: boolean | null; order_index: number }
-interface Module { id: string; title: string; description: string | null; order_index: number; lessons: Lesson[] }
+interface Module { id: string; title: string; description: string | null; order_index: number; start_date?: string | null; end_date?: string | null; lessons: Lesson[] }
 interface Course {
   id: string
   title: string
@@ -37,6 +37,19 @@ export default function CourseDetail() {
   const [isEnrolled, setIsEnrolled] = useState(false)
   const [resumeLessonId, setResumeLessonId] = useState<string | null>(null)
   const [courseProgress, setCourseProgress] = useState<number>(0)
+  const [moduleUnlocked, setModuleUnlocked] = useState<boolean[]>([])
+  const [studentsCount, setStudentsCount] = useState<number>(0)
+  const [totalDurationMinutes, setTotalDurationMinutes] = useState<number>(0)
+  const [totalLessons, setTotalLessons] = useState<number>(0)
+  const [ratingAvg, setRatingAvg] = useState<number | null>(null)
+  const [reviewsCount, setReviewsCount] = useState<number>(0)
+  const [reviewsPage, setReviewsPage] = useState<number>(1)
+  const pageSize = 5
+  const [reviews, setReviews] = useState<any[]>([])
+  const [myReview, setMyReview] = useState<{ rating: number; comment: string } | null>(null)
+  const [ratingInput, setRatingInput] = useState<number>(0)
+  const [commentInput, setCommentInput] = useState<string>('')
+  const [submittingReview, setSubmittingReview] = useState<boolean>(false)
 
   const isOwnerOrAdmin = useMemo(() => {
     if (!course || !profile) return false
@@ -54,7 +67,7 @@ export default function CourseDetail() {
             id, title, description, thumbnail_url, price, level, is_published, instructor_id,
             profiles:instructor_id ( id, first_name, last_name, email ),
             categories:category_id ( id, name ),
-            modules ( id, title, description, order_index, lessons ( id, title, duration_minutes, is_free, order_index ) )
+            modules ( id, title, description, order_index, start_date, end_date, lessons ( id, title, duration_minutes, is_free, order_index ) )
           `)
           .eq('id', id)
           .single()
@@ -84,6 +97,8 @@ export default function CourseDetail() {
             title: m.title,
             description: m.description ?? null,
             order_index: m.order_index,
+            start_date: m.start_date ?? null,
+            end_date: m.end_date ?? null,
             lessons: (m.lessons || []).sort((a: any,b: any)=>a.order_index-b.order_index).map((l: any) => ({
               id: l.id,
               title: l.title,
@@ -94,6 +109,41 @@ export default function CourseDetail() {
           }))
         }
         setCourse(mapped)
+
+        // Calculs de durée totale et nb leçons
+        const allLessons = mapped.modules.flatMap(m => m.lessons)
+        const minutes = allLessons.reduce((acc, l) => acc + (l.duration_minutes ?? 0), 0)
+        setTotalDurationMinutes(minutes)
+        setTotalLessons(allLessons.length)
+
+        // Compter le nombre d'étudiants inscrits à ce cours (public)
+        try {
+          const { count } = await supabase
+            .from('enrollments')
+            .select('id', { count: 'exact', head: true })
+            .eq('course_id', data.id)
+          setStudentsCount(typeof count === 'number' ? count : 0)
+        } catch {
+          setStudentsCount(0)
+        }
+
+        // Charger les avis pour calcul de la note moyenne et du nombre d'avis (public)
+        try {
+          const [{ count: rCount }, { data: ratings } ] = await Promise.all([
+            (supabase as any).from('course_reviews').select('id', { count: 'exact', head: true }).eq('course_id', data.id),
+            (supabase as any).from('course_reviews').select('rating').eq('course_id', data.id).limit(1000),
+          ])
+          setReviewsCount(typeof rCount === 'number' ? rCount : 0)
+          if (ratings && ratings.length > 0) {
+            const avg = ratings.reduce((acc: number, r: any) => acc + (r.rating || 0), 0) / ratings.length
+            setRatingAvg(Number.isFinite(avg) ? Math.round(avg * 10) / 10 : null)
+          } else {
+            setRatingAvg(null)
+          }
+        } catch {
+          setRatingAvg(null)
+          setReviewsCount(0)
+        }
 
         if (profile?.id) {
           const { data: enr } = await supabase
@@ -109,34 +159,44 @@ export default function CourseDetail() {
           try {
             const allLessonIds: string[] = mapped.modules.flatMap(m => m.lessons.map(l => l.id))
             if (allLessonIds.length) {
-              const { data: progress } = await supabase
+              // 0) Si disponible: dernière leçon visitée récemment
+              const { data: lastVisited } = await supabase
                 .from('lesson_progress')
-                .select('lesson_id, completed, watch_time_seconds')
+                .select('lesson_id, last_visited_at')
                 .eq('student_id', profile.id)
                 .in('lesson_id', allLessonIds)
-
-              const progById = new Map<string, { completed?: boolean; watch_time_seconds?: number }>()
-              ;(progress || []).forEach((p: any) => progById.set(p.lesson_id, { completed: p.completed, watch_time_seconds: p.watch_time_seconds }))
-
-              // 1) Leçon non terminée avec le plus de temps visionné
-              let candidate: string | null = null
-              let maxWatch = -1
-              for (const lid of allLessonIds) {
-                const p = progById.get(lid)
-                if (p && !p.completed && typeof p.watch_time_seconds === 'number' && p.watch_time_seconds > maxWatch) {
-                  maxWatch = p.watch_time_seconds
-                  candidate = lid
+                .order('last_visited_at', { ascending: false })
+                .limit(1)
+              if (lastVisited && lastVisited.length > 0) {
+                setResumeLessonId(lastVisited[0].lesson_id)
+              } else {
+                const { data: progress } = await supabase
+                  .from('lesson_progress')
+                  .select('lesson_id, completed, watch_time_seconds')
+                  .eq('student_id', profile.id)
+                  .in('lesson_id', allLessonIds)
+                const progById = new Map<string, { completed?: boolean; watch_time_seconds?: number }>()
+                ;(progress || []).forEach((p: any) => progById.set(p.lesson_id, { completed: p.completed, watch_time_seconds: p.watch_time_seconds }))
+                // 1) Leçon non terminée avec le plus de temps visionné
+                let candidate: string | null = null
+                let maxWatch = -1
+                for (const lid of allLessonIds) {
+                  const p = progById.get(lid)
+                  if (p && !p.completed && typeof p.watch_time_seconds === 'number' && p.watch_time_seconds > maxWatch) {
+                    maxWatch = p.watch_time_seconds
+                    candidate = lid
+                  }
                 }
+                if (!candidate) {
+                  // 2) Première leçon non terminée dans l'ordre
+                  candidate = allLessonIds.find(lid => !progById.get(lid)?.completed) || null
+                }
+                if (!candidate) {
+                  // 3) Tout est terminé: reprendre à la dernière leçon
+                  candidate = allLessonIds[allLessonIds.length - 1] || null
+                }
+                setResumeLessonId(candidate)
               }
-              if (!candidate) {
-                // 2) Première leçon non terminée dans l'ordre
-                candidate = allLessonIds.find(lid => !progById.get(lid)?.completed) || null
-              }
-              if (!candidate) {
-                // 3) Tout est terminé: reprendre à la dernière leçon
-                candidate = allLessonIds[allLessonIds.length - 1] || null
-              }
-              setResumeLessonId(candidate)
             } else {
               setResumeLessonId(null)
             }
@@ -153,21 +213,17 @@ export default function CourseDetail() {
     load()
   }, [id, profile?.id, toast])
 
-  // Redirection automatique vers la leçon à reprendre
-  useEffect(() => {
-    if (isEnrolled && resumeLessonId) {
-      navigate(`/lessons/${resumeLessonId}`, { replace: true })
-    }
-  }, [isEnrolled, resumeLessonId, navigate])
+  // Suppression de la redirection automatique: on reste sur la page détail
 
   // Calculer la progression du cours pour l'utilisateur
   useEffect(() => {
-    const computeProgress = async () => {
+    const computeProgressAndUnlocks = async () => {
       try {
         if (!profile?.id || !course) return
         const lessonIds = course.modules.flatMap(m => m.lessons.map(l => l.id))
         if (lessonIds.length === 0) {
           setCourseProgress(0)
+          setModuleUnlocked([])
           return
         }
         const { data: prog } = await supabase
@@ -180,12 +236,104 @@ export default function CourseDetail() {
         const done = lessonIds.reduce((acc, lid) => acc + (completedSet.has(lid) ? 1 : 0), 0)
         const pct = total > 0 ? Math.round((done / total) * 100) : 0
         setCourseProgress(pct)
+
+        // Déterminer quels modules sont complétés
+        const moduleCompleted = course.modules.map(m => m.lessons.every(l => completedSet.has(l.id)))
+        // Règle de déverrouillage séquentiel: module 0 toujours déverrouillé,
+        // module i déverrouillé si module i-1 complété.
+        const unlocked: boolean[] = course.modules.map((_, i) => i === 0 ? true : !!moduleCompleted[i - 1])
+        setModuleUnlocked(unlocked)
       } catch {
         setCourseProgress(0)
+        setModuleUnlocked(course ? course.modules.map((_, i) => i === 0) : [])
       }
     }
-    computeProgress()
-  }, [course, profile?.id])
+    computeProgressAndUnlocks()
+  }, [course, profile?.id, isEnrolled])
+
+  // Charger les avis pour la liste paginée
+  useEffect(() => {
+    const loadReviews = async () => {
+      try {
+        if (!id) return
+        const from = (reviewsPage - 1) * pageSize
+        const to = from + pageSize - 1
+        const { data } = await (supabase as any)
+          .from('course_reviews')
+          .select('id, rating, comment, created_at, profiles:profile_id(first_name,last_name)')
+          .eq('course_id', id)
+          .order('created_at', { ascending: false })
+          .range(from, to)
+        setReviews(data || [])
+      } catch {
+        setReviews([])
+      }
+    }
+    loadReviews()
+  }, [id, reviewsPage])
+
+  // Charger l’avis de l’utilisateur connecté pour préremplir/éditer
+  useEffect(() => {
+    const loadMyReview = async () => {
+      try {
+        if (!profile?.id || !id) { setMyReview(null); return }
+        const { data } = await (supabase as any)
+          .from('course_reviews')
+          .select('rating, comment')
+          .eq('course_id', id)
+          .eq('profile_id', profile.id)
+          .maybeSingle()
+        if (data) {
+          setMyReview({ rating: data.rating || 0, comment: data.comment || '' })
+          setRatingInput(data.rating || 0)
+          setCommentInput(data.comment || '')
+        } else {
+          setMyReview(null)
+          setRatingInput(0)
+          setCommentInput('')
+        }
+      } catch {
+        setMyReview(null)
+      }
+    }
+    loadMyReview()
+  }, [id, profile?.id])
+
+  const submitReview = async () => {
+    try {
+      if (!user) { navigate('/auth'); return }
+      if (!profile?.id || !id) return
+      if (!ratingInput) { toast({ title: 'Note requise', description: 'Veuillez sélectionner une note.' }); return }
+      setSubmittingReview(true)
+      const { error } = await (supabase as any)
+        .from('course_reviews')
+        .upsert({ course_id: id, profile_id: profile.id, rating: ratingInput, comment: commentInput }, { onConflict: 'course_id,profile_id' })
+      if (error) throw error
+      toast({ title: 'Avis enregistré', description: 'Merci pour votre retour !' })
+      // Recharger agrégats et liste
+      setReviewsPage(1)
+      // recharge agrégats
+      try {
+        const [{ count: rCount }, { data: ratings } ] = await Promise.all([
+          (supabase as any).from('course_reviews').select('id', { count: 'exact', head: true }).eq('course_id', id),
+          (supabase as any).from('course_reviews').select('rating').eq('course_id', id).limit(1000),
+        ])
+        setReviewsCount(typeof rCount === 'number' ? rCount : 0)
+        if (ratings && ratings.length > 0) {
+          const avg = ratings.reduce((acc: number, r: any) => acc + (r.rating || 0), 0) / ratings.length
+          setRatingAvg(Number.isFinite(avg) ? Math.round(avg * 10) / 10 : null)
+        } else {
+          setRatingAvg(null)
+        }
+      } catch {}
+      // recharger mon avis
+      setMyReview({ rating: ratingInput, comment: commentInput })
+    } catch (e: any) {
+      toast({ title: 'Erreur', description: e?.message || 'Impossible d\'enregistrer l\'avis', variant: 'destructive' })
+    } finally {
+      setSubmittingReview(false)
+    }
+  }
 
   const handleEnroll = async () => {
     if (!user) {
@@ -208,8 +356,8 @@ export default function CourseDetail() {
       if (error) throw error
       setIsEnrolled(true)
       toast({ title: 'Inscription réussie', description: 'Vous êtes inscrit à ce cours.' })
-      // Rediriger vers la page Mes Cours
-      navigate('/me/courses')
+      // Rester sur la page de détail du cours; recalculer les déverrouillages
+      setResumeLessonId(null)
     } catch (e: any) {
       toast({ title: 'Erreur', description: e.message ?? 'Inscription impossible', variant: 'destructive' })
     } finally {
@@ -219,7 +367,7 @@ export default function CourseDetail() {
 
   if (loading) return (
     <Layout>
-      <div className="p-8 max-w-5xl mx-auto">Chargement...</div>
+      <div className="p-8 max-w-6xl mx-auto">Chargement...</div>
     </Layout>
   )
 
@@ -229,151 +377,228 @@ export default function CourseDetail() {
     </Layout>
   )
 
+  const fmtDuration = (mins: number) => {
+    const h = Math.floor(mins / 60)
+    const m = mins % 60
+    if (h > 0 && m > 0) return `${h}h ${m}min`
+    if (h > 0) return `${h}h`
+    return `${m}min`
+  }
+
+  const isPremium = typeof course.price === 'number' && course.price > 0
+  const priceFmt = (v?: number | null) => (typeof v === 'number' ? `${v.toLocaleString('fr-FR')} CFA` : 'Gratuit')
+  const fmtDate = (d?: string | null) => d ? new Date(d).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' }) : ''
+
   return (
     <Layout>
-      <div className="p-8 max-w-6xl mx-auto">
-        <div className="grid grid-cols-1 md:grid-cols-12 gap-6">
-        <aside className="md:col-span-3">
-          <Card>
-            <CardHeader>
-              <CardTitle>Progression</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <div className="h-2 w-full rounded bg-muted overflow-hidden">
-                <div className="h-full bg-primary" style={{ width: `${Math.min(Math.max(courseProgress ?? 0, 0), 100)}%` }} />
-              </div>
-              <div className="text-sm text-muted-foreground mt-2">{courseProgress}% complété</div>
-            </CardContent>
-          </Card>
-        </aside>
-        <main className="md:col-span-9 space-y-8">
-          <div className="space-y-4">
-            <h1 className="text-3xl font-bold">{course.title}</h1>
-            <div className="flex gap-2 items-center">
-              {course.level && <Badge variant="secondary">{course.level}</Badge>}
-              {typeof course.price === 'number' && <Badge>{course.price} FCFA</Badge>}
-              {course.is_published ? <Badge variant="secondary">Publié</Badge> : <Badge variant="outline">Brouillon</Badge>}
-            </div>
-            <div className="flex gap-2">
-              {!isEnrolled ? (
-                <Button onClick={handleEnroll} disabled={enrolling}>{enrolling ? 'Inscription...' : (typeof course.price === 'number' && course.price > 0 ? 'Acheter' : "S'inscrire")}</Button>
-              ) : (
-                <>
-                  {resumeLessonId ? (
-                    <Button asChild>
-                      <Link to={`/lessons/${resumeLessonId}`}>Continuer</Link>
-                    </Button>
-                  ) : (
-                    <Button asChild>
-                      <Link to={`/me/courses`}>Voir mes cours</Link>
-                    </Button>
-                  )}
-                </>
-              )}
-              {isOwnerOrAdmin && (
-                <Button variant="outline" onClick={() => navigate(`/courses/${id}/manage`)}>Gérer</Button>
-              )}
-            </div>
-          </div>
+      <div className="p-6 md:p-8 max-w-6xl mx-auto space-y-6">
+        {/* Lien retour catalogue */}
+        <div>
+          <Link to="/courses" className="text-sm text-primary hover:underline">← Retour au catalogue</Link>
+        </div>
 
+        {/* En-tête cours */}
+        <div className="space-y-3">
+          <div className="flex flex-wrap items-center gap-2">
+            {course.level && <Badge variant="secondary">{course.level}</Badge>}
+            {course.category?.name && <Badge variant="outline">{course.category.name}</Badge>}
+            {isPremium && <Badge>Premium</Badge>}
+          </div>
+          <h1 className="text-3xl md:text-4xl font-bold">{course.title}</h1>
           {course.description && (
+            <p className="text-muted-foreground max-w-3xl">{course.description}</p>
+          )}
+          <div className="flex flex-wrap items-center gap-4 text-sm text-muted-foreground">
+            <span>{fmtDuration(totalDurationMinutes)}</span>
+            <span>{studentsCount.toLocaleString('fr-FR')} étudiants</span>
+            {ratingAvg !== null && (
+              <span>{ratingAvg.toFixed(1)} ({reviewsCount.toLocaleString('fr-FR')} avis)</span>
+            )}
+          </div>
+        </div>
+
+        {/* Illustration */}
+        {course.thumbnail_url && (
+          <img src={course.thumbnail_url} alt={course.title} className="w-full max-h-[420px] object-cover rounded border" />
+        )}
+
+        {/* Contenu du cours + Panneau prix */}
+        <div className="grid grid-cols-1 md:grid-cols-12 gap-6">
+          <main className="md:col-span-8 space-y-4">
+            <h2 className="text-xl font-semibold">Contenu du cours</h2>
+            {course.modules.length === 0 ? (
+              <Card>
+                <CardContent className="p-4 text-sm text-muted-foreground">Aucun module pour le moment.</CardContent>
+              </Card>
+            ) : (
+              <div className="space-y-4">
+                {course.modules.map((m, mi) => (
+                  <Card key={m.id}>
+                    <CardHeader>
+                      <CardTitle className="text-base">Module {mi+1} — {m.title}</CardTitle>
+                      {(m.start_date || m.end_date) && (
+                        <div className="text-xs text-muted-foreground mt-1">
+                          {fmtDate(m.start_date)}{m.end_date ? ` - ${fmtDate(m.end_date)}` : ''}
+                        </div>
+                      )}
+                    </CardHeader>
+                    <CardContent className="p-0">
+                      <ul className="divide-y">
+                        {m.lessons.map((l, li) => (
+                          <li key={l.id} className="px-4 py-3 flex items-center justify-between">
+                            <div className="flex items-center gap-3">
+                              <span className="text-muted-foreground text-sm w-5 text-right">{li+1}</span>
+                              {isEnrolled && moduleUnlocked[mi] ? (
+                                <Link className="hover:underline" to={`/lessons/${l.id}`}>{l.title}</Link>
+                              ) : (
+                                <span className="text-foreground/80 flex items-center gap-2"><Lock className="h-4 w-4" />{l.title}</span>
+                              )}
+                            </div>
+                            <div className="text-sm text-muted-foreground">
+                              {l.duration_minutes ? fmtDuration(l.duration_minutes) : '—'}
+                            </div>
+                          </li>
+                        ))}
+                      </ul>
+                    </CardContent>
+                  </Card>
+                ))}
+              </div>
+            )}
+          </main>
+
+          <aside className="md:col-span-4 space-y-4">
+            {/* Bloc prix et inscription */}
             <Card>
               <CardHeader>
-                <CardTitle>Description</CardTitle>
+                <CardTitle className="text-base">{isPremium ? 'Prix fixe' : 'Gratuit'}</CardTitle>
               </CardHeader>
-              <CardContent>
-                <p className="whitespace-pre-wrap">{course.description}</p>
+              <CardContent className="space-y-3">
+                <div className="text-2xl font-bold">{priceFmt(course.price)}</div>
+                {!isEnrolled ? (
+                  <Button className="w-full" onClick={handleEnroll} disabled={enrolling}>
+                    {enrolling ? 'Inscription...' : isPremium ? `Payer ${priceFmt(course.price)} et s'inscrire` : "S'inscrire"}
+                  </Button>
+                ) : (
+                  <>
+                    {resumeLessonId ? (
+                      <Button className="w-full" asChild>
+                        <Link to={`/lessons/${resumeLessonId}`}>Continuer</Link>
+                      </Button>
+                    ) : (
+                      <Button className="w-full" asChild>
+                        <Link to={`/me/courses`}>Voir mes cours</Link>
+                      </Button>
+                    )}
+                  </>
+                )}
               </CardContent>
             </Card>
-          )}
 
-          <Card>
-            <CardHeader>
-              <CardTitle>Programme</CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-6">
-              {course.modules.length === 0 && <p>Aucun module pour le moment.</p>}
-              <div className="overflow-x-auto border rounded">
-                <table className="min-w-full text-sm">
-                  <thead className="bg-muted/50">
-                    <tr>
-                      <th className="text-left px-3 py-2">Module</th>
-                      <th className="text-left px-3 py-2">Leçon</th>
-                      <th className="text-left px-3 py-2">Durée</th>
-                      <th className="text-left px-3 py-2">Accès</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {course.modules.map((m) => (
-                      <Fragment key={m.id}>
-                        {m.lessons.length === 0 ? (
-                          <tr key={`${m.id}-empty`} className="border-t">
-                            <td className="px-3 py-2 align-top font-medium">{m.title}</td>
-                            <td className="px-3 py-2 text-muted-foreground" colSpan={3}>Aucune leçon</td>
-                          </tr>
-                        ) : (
-                          m.lessons.map((l, idx) => (
-                            <tr key={l.id} className="border-t">
-                              {idx === 0 && (
-                                <td className="px-3 py-2 align-top font-medium" rowSpan={m.lessons.length}>
-                                  <div className="space-y-1">
-                                    <div>{m.title}</div>
-                                    {m.description && <div className="text-xs text-muted-foreground max-w-sm">{m.description}</div>}
-                                  </div>
-                                </td>
-                              )}
-                              <td className="px-3 py-2">
-                                {isEnrolled ? (
-                                  <Link className="text-primary hover:underline" to={`/lessons/${l.id}`}>{l.title}</Link>
-                                ) : (
-                                  <span className="text-foreground/70 flex items-center gap-1"><Lock className="h-3.5 w-3.5" /> {l.title}</span>
-                                )}
-                              </td>
-                              <td className="px-3 py-2">{l.duration_minutes ?? 0} min</td>
-                              <td className="px-3 py-2">{isEnrolled ? 'Disponible' : 'Inscription requise'}</td>
-                            </tr>
-                          ))
-                        )}
-                      </Fragment>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-              <div className="text-sm text-muted-foreground flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
-                <div>
-                  <span className="font-medium">Instructeur: </span>
-                  {course.instructor ? (
-                    <>{`${course.instructor.first_name ?? ''} ${course.instructor.last_name ?? ''}`.trim() || course.instructor.email}</>
-                  ) : (
-                    '—'
-                  )}
-                </div>
-                <div>
-                  <span className="font-medium">Catégorie: </span>
-                  {course.category?.name ?? '—'}
-                </div>
-              </div>
-            </CardContent>
-          </Card>
-
-          <div>
+            {/* Ce cours inclut */}
             <Card>
               <CardHeader>
-                <CardTitle>Illustration</CardTitle>
+                <CardTitle className="text-base">Ce cours inclut :</CardTitle>
               </CardHeader>
-              <CardContent>
-                {course.thumbnail_url ? (
-                  <img src={course.thumbnail_url} alt={course.title} className="w-full max-h-[380px] object-cover rounded border" />
-                ) : (
-                  <div className="w-full h-48 bg-muted rounded" />
+              <CardContent className="text-sm space-y-2 text-foreground/90">
+                <div>{fmtDuration(totalDurationMinutes)} de contenu vidéo</div>
+                <div>{totalLessons} leçon(s)</div>
+                <div>Accès à vie</div>
+                <div>Communauté d'apprenants</div>
+              </CardContent>
+            </Card>
+
+            {/* Actions propriétaire/admin */}
+            {isOwnerOrAdmin && (
+              <Button variant="outline" className="w-full" onClick={() => navigate(`/courses/${id}/manage`)}>Gérer le cours</Button>
+            )}
+          </aside>
+        </div>
+
+        {/* Avis des étudiants */}
+        <div className="grid grid-cols-1 md:grid-cols-12 gap-6">
+          <div className="md:col-span-8 space-y-4">
+            <Card>
+              <CardHeader>
+                <CardTitle className="text-base">Avis des étudiants</CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-4">
+                <div className="text-sm text-muted-foreground">
+                  {ratingAvg !== null ? (
+                    <span>Note moyenne: <span className="font-medium">{ratingAvg.toFixed(1)}</span> ({reviewsCount.toLocaleString('fr-FR')} avis)</span>
+                  ) : (
+                    <span>Aucun avis pour le moment.</span>
+                  )}
+                </div>
+
+                {reviews.map((r) => (
+                  <div key={r.id} className="border rounded p-3">
+                    <div className="flex items-center justify-between text-sm">
+                      <div className="font-medium">
+                        {Array.from({ length: 5 }).map((_, i) => (
+                          <span key={i} className={i < (r.rating || 0) ? 'text-yellow-500' : 'text-muted-foreground'}>★</span>
+                        ))}
+                      </div>
+                      <div className="text-muted-foreground">
+                        {r.profiles ? `${r.profiles.first_name ?? ''} ${r.profiles.last_name ?? ''}`.trim() : ''}
+                        <span className="ml-2">{new Date(r.created_at).toLocaleDateString('fr-FR')}</span>
+                      </div>
+                    </div>
+                    {r.comment && <div className="mt-2 text-sm">{r.comment}</div>}
+                  </div>
+                ))}
+
+                {reviewsCount > pageSize && (
+                  <div className="flex items-center justify-between text-sm">
+                    <Button variant="outline" size="sm" disabled={reviewsPage === 1} onClick={() => setReviewsPage((p) => Math.max(1, p - 1))}>Précédent</Button>
+                    <div>Page {reviewsPage}</div>
+                    <Button variant="outline" size="sm" disabled={reviewsPage * pageSize >= reviewsCount} onClick={() => setReviewsPage((p) => p + 1)}>Suivant</Button>
+                  </div>
                 )}
               </CardContent>
             </Card>
           </div>
-        </main>
+
+          <div className="md:col-span-4 space-y-4">
+            {isEnrolled && (
+              <Card>
+                <CardHeader>
+                  <CardTitle className="text-base">Donner votre avis</CardTitle>
+                </CardHeader>
+                <CardContent className="space-y-3">
+                  <div>
+                    {Array.from({ length: 5 }).map((_, i) => (
+                      <button
+                        key={i}
+                        type="button"
+                        className={`text-2xl mr-1 ${i < ratingInput ? 'text-yellow-500' : 'text-muted-foreground'}`}
+                        onClick={() => setRatingInput(i + 1)}
+                        aria-label={`Note ${i + 1}`}
+                      >
+                        ★
+                      </button>
+                    ))}
+                  </div>
+                  <div>
+                    <textarea
+                      className="w-full min-h-[100px] border rounded p-2 text-sm"
+                      placeholder="Partagez votre expérience (facultatif)"
+                      value={commentInput}
+                      onChange={(e) => setCommentInput(e.target.value)}
+                    />
+                  </div>
+                  <div>
+                    <Button className="w-full" disabled={submittingReview} onClick={submitReview}>
+                      {submittingReview ? 'Envoi...' : (myReview ? 'Mettre à jour mon avis' : 'Publier mon avis')}
+                    </Button>
+                  </div>
+                </CardContent>
+              </Card>
+            )}
+          </div>
+        </div>
       </div>
-    </div>
-  </Layout>
-)
+    </Layout>
+  )
 
 }
