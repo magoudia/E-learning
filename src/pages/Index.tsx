@@ -28,6 +28,14 @@ const Index = () => {
     }
   }
 
+  const handleViewCourse = (id: string) => {
+    if (user) {
+      navigate(`/courses/${id}`)
+    } else {
+      navigate('/auth', { state: { from: `/courses/${id}` }, replace: true })
+    }
+  }
+
   useEffect(() => {
     const load = async () => {
       try {
@@ -155,8 +163,8 @@ const Index = () => {
                   </div>
                 </CardContent>
                 <CardContent className="pt-0">
-                  <Button asChild className="w-full">
-                    <Link to={`/courses/${c.id}`}>Voir le cours</Link>
+                  <Button className="w-full" onClick={() => handleViewCourse(c.id)}>
+                    Voir le cours
                   </Button>
                 </CardContent>
               </Card>

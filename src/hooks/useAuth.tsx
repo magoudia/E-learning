@@ -112,6 +112,33 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
     }
   }
 
+  // Met à jour last_seen pour l'appareil courant (heartbeat)
+  async function heartbeatUpdateLastSeen(userId: string) {
+    try {
+      const deviceId = getOrCreateDeviceId()
+      if (!deviceId) return
+      // Récupérer profile.id depuis user_id
+      const { data: prof, error: pErr } = await supabase
+        .from('profiles')
+        .select('id')
+        .eq('user_id', userId)
+        .single()
+      if (pErr || !prof?.id) return
+
+      const userAgent = typeof navigator !== 'undefined' ? navigator.userAgent : null
+      await (supabase as any)
+        .from('user_devices')
+        .upsert({
+          profile_id: prof.id,
+          device_id: deviceId,
+          user_agent: userAgent,
+          last_seen: new Date().toISOString(),
+        }, { onConflict: 'profile_id,device_id' })
+    } catch (_) {
+      // silencieux
+    }
+  }
+
   const applyUserLocale = async (userId: string) => {
     try {
       // Fetch profile.id from user_id
@@ -175,6 +202,8 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
           }, 0)
           // register device and enforce limit
           registerDeviceAndEnforceLimit(session.user.id)
+          // heartbeat initial
+          heartbeatUpdateLastSeen(session.user.id)
         } else {
           setProfile(null)
         }
@@ -192,7 +221,8 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
         await Promise.allSettled([
           fetchProfile(session.user.id),
           applyUserLocale(session.user.id),
-          registerDeviceAndEnforceLimit(session.user.id)
+          registerDeviceAndEnforceLimit(session.user.id),
+          heartbeatUpdateLastSeen(session.user.id)
         ])
       }
       
@@ -201,6 +231,42 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
 
     return () => subscription.unsubscribe()
   }, [])
+
+  // Intervalle et écouteurs de visibilité pour maintenir last_seen à jour
+  useEffect(() => {
+    if (!user?.id) return
+
+    const tick = () => heartbeatUpdateLastSeen(user.id!)
+    // appel immédiat (sécurité supplémentaire)
+    tick()
+
+    const interval = setInterval(tick, 2 * 60 * 1000) // toutes les 2 minutes
+
+    const onVisibilityChange = () => {
+      try {
+        if (document.visibilityState === 'visible') tick()
+      } catch {}
+    }
+    const onBeforeUnload = () => {
+      try { tick() } catch {}
+    }
+    if (typeof document !== 'undefined') {
+      document.addEventListener('visibilitychange', onVisibilityChange)
+    }
+    if (typeof window !== 'undefined') {
+      window.addEventListener('beforeunload', onBeforeUnload)
+    }
+
+    return () => {
+      clearInterval(interval)
+      if (typeof document !== 'undefined') {
+        document.removeEventListener('visibilitychange', onVisibilityChange)
+      }
+      if (typeof window !== 'undefined') {
+        window.removeEventListener('beforeunload', onBeforeUnload)
+      }
+    }
+  }, [user?.id])
 
   const signIn = async (email: string, password: string) => {
     try {

@@ -17,6 +17,18 @@ interface ProfileRow {
   role: 'admin' | 'instructor' | 'student'
 }
 
+interface DeviceCountRow {
+  profile_id: string
+  device_count: number
+  last_seen_most_recent: string | null
+}
+
+interface ActiveDeviceCountRow {
+  profile_id: string
+  active_device_count: number
+  last_seen_most_recent: string | null
+}
+
 export default function AdminUsers() {
   const { profile } = useAuth()
   const { toast } = useToast()
@@ -25,6 +37,8 @@ export default function AdminUsers() {
   const [query, setQuery] = useState('')
   const [rows, setRows] = useState<ProfileRow[]>([])
   const [edited, setEdited] = useState<Record<string, ProfileRow['role']>>({})
+  const [deviceCounts, setDeviceCounts] = useState<Record<string, { count: number, lastSeen: string | null }>>({})
+  const [activeDeviceCounts, setActiveDeviceCounts] = useState<Record<string, { count: number, lastSeen: string | null }>>({})
 
   const isAdmin = profile?.role === 'admin'
 
@@ -32,14 +46,45 @@ export default function AdminUsers() {
     if (!isAdmin) return
     const load = async () => {
       setLoading(true)
-      const { data, error } = await supabase
-        .from('profiles')
-        .select('id, email, first_name, last_name, role')
-        .order('created_at', { ascending: false })
-      if (error) {
-        toast({ title: 'Erreur', description: error.message, variant: 'destructive' })
+      const [profilesRes, countsRes, activeCountsRes] = await Promise.all([
+        supabase
+          .from('profiles')
+          .select('id, email, first_name, last_name, role')
+          .order('created_at', { ascending: false }),
+        // Vue exposée aux admins par la politique user_devices_select_admin
+        (supabase as any)
+          .from('user_device_counts')
+          .select('profile_id, device_count, last_seen_most_recent'),
+        (supabase as any)
+          .from('active_user_device_counts')
+          .select('profile_id, active_device_count, last_seen_most_recent')
+      ])
+
+      if (profilesRes.error) {
+        toast({ title: 'Erreur', description: profilesRes.error.message, variant: 'destructive' })
       } else {
-        setRows((data || []) as any)
+        setRows((profilesRes.data || []) as any)
+      }
+
+      if (!countsRes.error && Array.isArray(countsRes.data)) {
+        const map: Record<string, { count: number, lastSeen: string | null }> = {}
+        ;(countsRes.data as DeviceCountRow[]).forEach(r => {
+          map[r.profile_id] = { count: r.device_count ?? 0, lastSeen: r.last_seen_most_recent ?? null }
+        })
+        setDeviceCounts(map)
+      } else if (countsRes.error) {
+        // Ne pas bloquer l'affichage si la vue n'est pas encore migrée
+        console.warn('Unable to load user_device_counts:', countsRes.error.message)
+      }
+
+      if (!activeCountsRes.error && Array.isArray(activeCountsRes.data)) {
+        const map: Record<string, { count: number, lastSeen: string | null }> = {}
+        ;(activeCountsRes.data as ActiveDeviceCountRow[]).forEach(r => {
+          map[r.profile_id] = { count: r.active_device_count ?? 0, lastSeen: r.last_seen_most_recent ?? null }
+        })
+        setActiveDeviceCounts(map)
+      } else if (activeCountsRes.error) {
+        console.warn('Unable to load active_user_device_counts:', activeCountsRes.error.message)
       }
       setLoading(false)
     }
@@ -119,6 +164,8 @@ export default function AdminUsers() {
                       <th className="py-2 pr-3">Nom</th>
                       <th className="py-2 pr-3">Email</th>
                       <th className="py-2 pr-3">Rôle</th>
+                      <th className="py-2 pr-3">Appareils</th>
+                      <th className="py-2 pr-3">Actifs (5min)</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -141,11 +188,17 @@ export default function AdminUsers() {
                             </SelectContent>
                           </Select>
                         </td>
+                        <td className="py-2 pr-3">
+                          {deviceCounts[u.id]?.count ?? 0}
+                        </td>
+                        <td className="py-2 pr-3">
+                          {activeDeviceCounts[u.id]?.count ?? 0}
+                        </td>
                       </tr>
                     ))}
                     {filtered.length === 0 && (
                       <tr>
-                        <td colSpan={3} className="py-6 text-center text-muted-foreground">Aucun utilisateur</td>
+                        <td colSpan={5} className="py-6 text-center text-muted-foreground">Aucun utilisateur</td>
                       </tr>
                     )}
                   </tbody>
