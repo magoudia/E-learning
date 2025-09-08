@@ -265,7 +265,7 @@ export default function CourseWizard() {
     const { data, error } = await supabase
       .from('lessons')
       .insert({ module_id: mid, title, order_index: nextIndex })
-      .select('id, title, duration_minutes, order_index, video_url, is_free, pdf_url, content')
+      .select('id, title, duration_minutes, order_index, content, video_url, is_free, pdf_url')
       .single()
     if (error) return toast({ title: t('common.error'), description: error.message, variant: 'destructive' })
     if (!data || typeof data !== 'object') {

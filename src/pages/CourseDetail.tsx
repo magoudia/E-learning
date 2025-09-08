@@ -56,6 +56,10 @@ export default function CourseDetail() {
     return profile.role === 'admin' || course.instructor_id === profile.id
   }, [course, profile])
 
+  const isStaff = useMemo(() => {
+    return profile?.role === 'admin' || profile?.role === 'instructor'
+  }, [profile?.role])
+
   useEffect(() => {
     const load = async () => {
       if (!id) return
@@ -155,48 +159,36 @@ export default function CourseDetail() {
             .maybeSingle()
           setIsEnrolled(!!enr)
 
-          // Calculer la leçon à reprendre si inscrit
+          // Calculer la leçon à reprendre si inscrit (sans dépendre de last_visited_at)
           try {
             const allLessonIds: string[] = mapped.modules.flatMap(m => m.lessons.map(l => l.id))
             if (allLessonIds.length) {
-              // 0) Si disponible: dernière leçon visitée récemment
-              const { data: lastVisited } = await supabase
+              const { data: progress } = await supabase
                 .from('lesson_progress')
-                .select('lesson_id, last_visited_at')
+                .select('lesson_id, completed, watch_time_seconds')
                 .eq('student_id', profile.id)
                 .in('lesson_id', allLessonIds)
-                .order('last_visited_at', { ascending: false })
-                .limit(1)
-              if (lastVisited && lastVisited.length > 0) {
-                setResumeLessonId(lastVisited[0].lesson_id)
-              } else {
-                const { data: progress } = await supabase
-                  .from('lesson_progress')
-                  .select('lesson_id, completed, watch_time_seconds')
-                  .eq('student_id', profile.id)
-                  .in('lesson_id', allLessonIds)
-                const progById = new Map<string, { completed?: boolean; watch_time_seconds?: number }>()
-                ;(progress || []).forEach((p: any) => progById.set(p.lesson_id, { completed: p.completed, watch_time_seconds: p.watch_time_seconds }))
-                // 1) Leçon non terminée avec le plus de temps visionné
-                let candidate: string | null = null
-                let maxWatch = -1
-                for (const lid of allLessonIds) {
-                  const p = progById.get(lid)
-                  if (p && !p.completed && typeof p.watch_time_seconds === 'number' && p.watch_time_seconds > maxWatch) {
-                    maxWatch = p.watch_time_seconds
-                    candidate = lid
-                  }
+              const progById = new Map<string, { completed?: boolean; watch_time_seconds?: number }>()
+              ;(progress || []).forEach((p: any) => progById.set(p.lesson_id, { completed: p.completed, watch_time_seconds: p.watch_time_seconds }))
+              // 1) Leçon non terminée avec le plus de temps visionné
+              let candidate: string | null = null
+              let maxWatch = -1
+              for (const lid of allLessonIds) {
+                const p = progById.get(lid)
+                if (p && !p.completed && typeof p.watch_time_seconds === 'number' && p.watch_time_seconds > maxWatch) {
+                  maxWatch = p.watch_time_seconds
+                  candidate = lid
                 }
-                if (!candidate) {
-                  // 2) Première leçon non terminée dans l'ordre
-                  candidate = allLessonIds.find(lid => !progById.get(lid)?.completed) || null
-                }
-                if (!candidate) {
-                  // 3) Tout est terminé: reprendre à la dernière leçon
-                  candidate = allLessonIds[allLessonIds.length - 1] || null
-                }
-                setResumeLessonId(candidate)
               }
+              if (!candidate) {
+                // 2) Première leçon non terminée dans l'ordre
+                candidate = allLessonIds.find(lid => !progById.get(lid)?.completed) || null
+              }
+              if (!candidate) {
+                // 3) Tout est terminé: reprendre à la dernière leçon
+                candidate = allLessonIds[allLessonIds.length - 1] || null
+              }
+              setResumeLessonId(candidate)
             } else {
               setResumeLessonId(null)
             }
@@ -402,7 +394,7 @@ export default function CourseDetail() {
           <div className="flex flex-wrap items-center gap-2">
             {course.level && <Badge variant="secondary">{course.level}</Badge>}
             {course.category?.name && <Badge variant="outline">{course.category.name}</Badge>}
-            {isPremium && <Badge>Premium</Badge>}
+            {isPremium && !isEnrolled && <Badge>Premium</Badge>}
           </div>
           <h1 className="text-3xl md:text-4xl font-bold">{course.title}</h1>
           {course.description && (
@@ -454,8 +446,15 @@ export default function CourseDetail() {
                                 <span className="text-foreground/80 flex items-center gap-2"><Lock className="h-4 w-4" />{l.title}</span>
                               )}
                             </div>
-                            <div className="text-sm text-muted-foreground">
-                              {l.duration_minutes ? fmtDuration(l.duration_minutes) : '—'}
+                            <div className="flex items-center gap-3">
+                              <div className="text-sm text-muted-foreground">
+                                {l.duration_minutes ? fmtDuration(l.duration_minutes) : '—'}
+                              </div>
+                              {isStaff && (
+                                <Button asChild size="sm" variant="outline">
+                                  <Link to={`/lessons/${l.id}/quiz`}>Gérer le quiz</Link>
+                                </Button>
+                              )}
                             </div>
                           </li>
                         ))}
@@ -471,10 +470,12 @@ export default function CourseDetail() {
             {/* Bloc prix et inscription */}
             <Card>
               <CardHeader>
-                <CardTitle className="text-base">{isPremium ? 'Prix fixe' : 'Gratuit'}</CardTitle>
+                <CardTitle className="text-base">{isEnrolled ? 'Vous êtes inscrit' : (isPremium ? 'Prix fixe' : 'Gratuit')}</CardTitle>
               </CardHeader>
               <CardContent className="space-y-3">
-                <div className="text-2xl font-bold">{priceFmt(course.price)}</div>
+                {!isEnrolled && (
+                  <div className="text-2xl font-bold">{priceFmt(course.price)}</div>
+                )}
                 {!isEnrolled ? (
                   <Button className="w-full" onClick={handleEnroll} disabled={enrolling}>
                     {enrolling ? 'Inscription...' : isPremium ? `Payer ${priceFmt(course.price)} et s'inscrire` : "S'inscrire"}
