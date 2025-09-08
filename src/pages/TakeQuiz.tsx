@@ -35,6 +35,24 @@ export default function TakeQuiz() {
         return
       }
       setQuiz(q as any)
+      // Vérifier que la leçon du quiz est complétée par l'utilisateur courant
+      try {
+        if (profile?.id && (q as any)?.lesson_id) {
+          const { data: prog, error: pErr } = await supabase
+            .from('lesson_progress')
+            .select('completed')
+            .eq('student_id', profile.id)
+            .eq('lesson_id', (q as any).lesson_id)
+            .maybeSingle()
+          const completed = !!prog?.completed
+          if (!completed) {
+            toast({ title: 'Accès refusé', description: 'Vous devez terminer la leçon avant de passer le quiz.', variant: 'destructive' })
+            setLoading(false)
+            navigate(-1)
+            return
+          }
+        }
+      } catch {}
       const { data: questions } = await supabase
         .from('quiz_questions')
         .select('*')
@@ -44,7 +62,7 @@ export default function TakeQuiz() {
       setLoading(false)
     }
     load()
-  }, [id, toast])
+  }, [id, toast, navigate, profile?.id])
 
   const totalPoints = useMemo(() => qs.reduce((sum, q) => sum + (q.points ?? 1), 0), [qs])
 

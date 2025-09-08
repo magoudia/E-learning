@@ -284,147 +284,153 @@ export default function LessonView() {
             </div>
           </CardHeader>
           <CardContent className="space-y-4">
-            {lesson.video_url && (
-              <div className="aspect-video w-full bg-black/5 rounded border overflow-hidden">
-                {(() => {
-                  const toEmbedUrl = (url: string): string => {
-                    try {
-                      const u = new URL(url)
-                      const host = u.hostname.toLowerCase()
-                      if (host.includes('vimeo.com') && !host.includes('player.vimeo.com')) {
-                        const match = url.match(/vimeo\.com\/(?:.*\/)?(\d+)/)
-                        if (match?.[1]) return `https://player.vimeo.com/video/${match[1]}`
-                      }
-                      if (host.includes('youtube.com') || host.includes('youtu.be')) {
-                        let id = url.match(/youtu\.be\/([\w-]{6,})/)?.[1]
-                        if (!id) id = url.match(/[?&]v=([\w-]{6,})/)?.[1]
-                        if (id) return `https://www.youtube.com/embed/${id}`
-                      }
-                      return url
-                    } catch {
-                      return url
-                    }
-                  }
-                  const embed = toEmbedUrl(lesson.video_url!)
-                  return (
-                    <iframe
-                      src={embed}
-                      title={lesson.title}
-                      className="w-full h-full"
-                      allow="autoplay; fullscreen; picture-in-picture"
-                      allowFullScreen
-                      referrerPolicy="no-referrer-when-downgrade"
-                    />
-                  )
-                })()}
-              </div>
-            )}
-
             {lesson.content && (
               <div className="prose max-w-none whitespace-pre-wrap">{lesson.content}</div>
             )}
 
-            <div>
-              <Button onClick={markCompleted} disabled={completed} className="w-full bg-green-600 hover:bg-green-700">
-                {completed ? 'Terminé' : 'Marquer comme terminé'}
-              </Button>
+            <div className="grid grid-cols-1 md:grid-cols-12 gap-6">
+              <div className="md:col-span-8 space-y-4">
+                {lesson.video_url && (
+                  <div className="aspect-video relative w-full bg-black/5 rounded border overflow-hidden">
+                    {(() => {
+                      const toEmbedUrl = (url: string): string => {
+                        try {
+                          const u = new URL(url)
+                          const host = u.hostname.toLowerCase()
+                          if (host.includes('vimeo.com') && !host.includes('player.vimeo.com')) {
+                            const match = url.match(/vimeo\.com\/(?:.*\/)?(\d+)/)
+                            if (match?.[1]) return `https://player.vimeo.com/video/${match[1]}`
+                          }
+                          if (host.includes('youtube.com') || host.includes('youtu.be')) {
+                            let id = url.match(/youtu\.be\/([\w-]{6,})/)?.[1]
+                            if (!id) id = url.match(/[?&]v=([\w-]{6,})/)?.[1]
+                            if (id) return `https://www.youtube.com/embed/${id}`
+                          }
+                          return url
+                        } catch {
+                          return url
+                        }
+                      }
+                      const embed = toEmbedUrl(lesson.video_url!)
+                      return (
+                        <iframe
+                          src={embed}
+                          title={lesson.title}
+                          className="absolute inset-0 w-full h-full block border-0"
+                          allow="autoplay; fullscreen; picture-in-picture"
+                          allowFullScreen
+                          referrerPolicy="no-referrer-when-downgrade"
+                        />
+                      )
+                    })()}
+                  </div>
+                )}
+
+                <div>
+                  <Button onClick={markCompleted} disabled={completed} className="w-full bg-green-600 hover:bg-green-700">
+                    {completed ? 'Terminé' : 'Marquer comme terminé'}
+                  </Button>
+                </div>
+              </div>
+
+              <aside className="md:col-span-4 space-y-4">
+                <Card>
+                  <CardHeader>
+                    <CardTitle className="text-base">Informations du cours</CardTitle>
+                  </CardHeader>
+                  <CardContent className="text-sm space-y-2">
+                    <div><span className="text-muted-foreground">Catégorie</span><div>{courseCategory ?? '—'}</div></div>
+                    <div><span className="text-muted-foreground">Durée totale</span><div>{fmtDuration(totalDurationMinutes)}</div></div>
+                    <div><span className="text-muted-foreground">Étudiants inscrits</span><div>{studentsCount.toLocaleString('fr-FR')}</div></div>
+                    <div><span className="text-muted-foreground">Note moyenne</span><div>{ratingAvg !== null ? `${ratingAvg.toFixed(1)}/5` : '—'}</div></div>
+                    <div><span className="text-muted-foreground">Niveau</span><div>{courseLevel ?? '—'}</div></div>
+                    <div><span className="text-muted-foreground">Offre</span><div>{isPremium ? 'Premium' : 'Gratuit'}</div></div>
+                  </CardContent>
+                </Card>
+
+                <Card>
+                  <CardHeader>
+                    <CardTitle className="text-base">Contenu du cours</CardTitle>
+                  </CardHeader>
+                  <CardContent className="space-y-4">
+                    <div className="text-sm text-muted-foreground">
+                      {modules.length} modules • {totalLessons} leçons
+                    </div>
+                    <div>
+                      <div className="flex items-center justify-between text-xs text-muted-foreground mb-1">
+                        <span>{completedCount}/{totalLessons} leçons</span>
+                        <span>{pct}%</span>
+                      </div>
+                      <Progress value={pct} className="h-2" />
+                    </div>
+                    <div className="space-y-4">
+                      {modules.map((m) => {
+                        const total = m.lessons.length
+                        const done = m.lessons.reduce((acc, l) => acc + (completedSet.has(l.id) ? 1 : 0), 0)
+                        const mpct = total > 0 ? Math.round((done / total) * 100) : 0
+                        return (
+                          <div key={m.id} className="rounded border p-3">
+                            <div className="flex items-center justify-between">
+                              <div className="font-medium">{m.title}</div>
+                              <div className="text-xs text-muted-foreground">{done}/{total} leçons</div>
+                            </div>
+                            {m.description && <div className="text-sm text-muted-foreground mt-1">{m.description}</div>}
+                            <div className="mt-2">
+                              <div className="flex items-center justify-between text-xs text-muted-foreground mb-1">
+                                <span></span>
+                                <span>{mpct}%</span>
+                              </div>
+                              <Progress value={mpct} className="h-1.5" />
+                            </div>
+                            {/* Liste des leçons */}
+                            <ul className="mt-3 divide-y">
+                              {m.lessons.map((l) => {
+                                const isDone = completedSet.has(l.id)
+                                return (
+                                  <li key={l.id} className="py-2 flex items-center justify-between">
+                                    <Link to={`/lessons/${l.id}`} className={`flex items-center gap-2 hover:underline ${isDone ? 'text-foreground' : 'text-foreground/90'}`}>
+                                      {isDone ? (
+                                        <CheckCircle2 className="h-4 w-4 text-green-600" />
+                                      ) : (
+                                        <FileText className="h-4 w-4 text-muted-foreground" />
+                                      )}
+                                      <span className="line-clamp-1">{l.title}</span>
+                                    </Link>
+                                    <span className="text-xs text-muted-foreground ml-2">{(l.duration_minutes ?? 0)} min</span>
+                                  </li>
+                                )
+                              })}
+                            </ul>
+                          </div>
+                        )
+                      })}
+                    </div>
+                  </CardContent>
+                </Card>
+
+                {quizId && (
+                  <Card>
+                    <CardHeader>
+                      <CardTitle className="text-base">Quiz de la leçon</CardTitle>
+                    </CardHeader>
+                    <CardContent>
+                      <Button
+                        className="w-full"
+                        variant="secondary"
+                        onClick={() => navigate(`/quiz/${quizId}`)}
+                        disabled={!completed}
+                        title={!completed ? 'Terminez d\'abord la leçon pour accéder au quiz' : undefined}
+                      >
+                        Passer le quiz
+                      </Button>
+                    </CardContent>
+                  </Card>
+                )}
+              </aside>
             </div>
           </CardContent>
         </Card>
-
-        {/* Actions annexes */}
-        <div className="flex flex-wrap gap-2 items-center">
-          {profile?.role && (profile.role === 'admin' || profile.role === 'instructor') && (
-            <Button variant="outline" onClick={() => navigate(`/lessons/${lesson.id}/quiz`)}>
-              {quizId ? 'Gérer le quiz' : 'Créer un quiz'}
-            </Button>
-          )}
-          {quizId && (
-            <Button variant="secondary" onClick={() => navigate(`/quiz/${quizId}`)}>
-              Passer le quiz
-            </Button>
-          )}
-        </div>
-
-        {/* Contenu du cours & Informations */}
-        <div className="grid grid-cols-1 md:grid-cols-12 gap-6">
-          <div className="md:col-span-8 space-y-4">
-            <Card>
-              <CardHeader>
-                <CardTitle className="text-base">Contenu du cours</CardTitle>
-              </CardHeader>
-              <CardContent className="space-y-4">
-                <div className="text-sm text-muted-foreground">
-                  {modules.length} modules • {totalLessons} leçons
-                </div>
-                <div>
-                  <div className="flex items-center justify-between text-xs text-muted-foreground mb-1">
-                    <span>{completedCount}/{totalLessons} leçons</span>
-                    <span>{pct}%</span>
-                  </div>
-                  <Progress value={pct} className="h-2" />
-                </div>
-                <div className="space-y-4">
-                  {modules.map((m) => {
-                    const total = m.lessons.length
-                    const done = m.lessons.reduce((acc, l) => acc + (completedSet.has(l.id) ? 1 : 0), 0)
-                    const mpct = total > 0 ? Math.round((done / total) * 100) : 0
-                    return (
-                      <div key={m.id} className="rounded border p-3">
-                        <div className="flex items-center justify-between">
-                          <div className="font-medium">{m.title}</div>
-                          <div className="text-xs text-muted-foreground">{done}/{total} leçons</div>
-                        </div>
-                        {m.description && <div className="text-sm text-muted-foreground mt-1">{m.description}</div>}
-                        <div className="mt-2">
-                          <div className="flex items-center justify-between text-xs text-muted-foreground mb-1">
-                            <span></span>
-                            <span>{mpct}%</span>
-                          </div>
-                          <Progress value={mpct} className="h-1.5" />
-                        </div>
-                        {/* Liste des leçons */}
-                        <ul className="mt-3 divide-y">
-                          {m.lessons.map((l) => {
-                            const isDone = completedSet.has(l.id)
-                            return (
-                              <li key={l.id} className="py-2 flex items-center justify-between">
-                                <Link to={`/lessons/${l.id}`} className={`flex items-center gap-2 hover:underline ${isDone ? 'text-foreground' : 'text-foreground/90'}`}>
-                                  {isDone ? (
-                                    <CheckCircle2 className="h-4 w-4 text-green-600" />
-                                  ) : (
-                                    <FileText className="h-4 w-4 text-muted-foreground" />
-                                  )}
-                                  <span className="line-clamp-1">{l.title}</span>
-                                </Link>
-                                <span className="text-xs text-muted-foreground ml-2">{(l.duration_minutes ?? 0)} min</span>
-                              </li>
-                            )
-                          })}
-                        </ul>
-                      </div>
-                    )
-                  })}
-                </div>
-              </CardContent>
-            </Card>
-          </div>
-          <aside className="md:col-span-4 space-y-4 md:sticky md:top-20 h-fit">
-            <Card>
-              <CardHeader>
-                <CardTitle className="text-base">Informations du cours</CardTitle>
-              </CardHeader>
-              <CardContent className="text-sm space-y-2">
-                <div><span className="text-muted-foreground">Catégorie</span><div>{courseCategory ?? '—'}</div></div>
-                <div><span className="text-muted-foreground">Durée totale</span><div>{fmtDuration(totalDurationMinutes)}</div></div>
-                <div><span className="text-muted-foreground">Étudiants inscrits</span><div>{studentsCount.toLocaleString('fr-FR')}</div></div>
-                <div><span className="text-muted-foreground">Note moyenne</span><div>{ratingAvg !== null ? `${ratingAvg.toFixed(1)}/5` : '—'}</div></div>
-                <div><span className="text-muted-foreground">Niveau</span><div>{courseLevel ?? '—'}</div></div>
-                <div><span className="text-muted-foreground">Offre</span><div>{isPremium ? 'Premium' : 'Gratuit'}</div></div>
-              </CardContent>
-            </Card>
-          </aside>
-        </div>
+        {/* plus de grille en bas: déplacée à côté de la vidéo */}
       </div>
     </Layout>
   )
