@@ -23,6 +23,9 @@ export default function TakeQuiz() {
   const [qs, setQs] = useState<QuestionRow[]>([])
   const [answers, setAnswers] = useState<Record<string, number>>({})
   const [submitting, setSubmitting] = useState(false)
+  const [submitted, setSubmitted] = useState(false)
+  const [scorePct, setScorePct] = useState<number>(0)
+  const [passed, setPassed] = useState<boolean>(false)
 
   useEffect(() => {
     const load = async () => {
@@ -90,8 +93,10 @@ export default function TakeQuiz() {
       if (error) throw error
       const pct = totalPoints > 0 ? Math.round((score / totalPoints) * 100) : 0
       const pass = quiz.passing_score != null ? pct >= quiz.passing_score : true
+      setScorePct(pct)
+      setPassed(pass)
+      setSubmitted(true)
       toast({ title: pass ? 'Réussi' : 'Echoué', description: `Score: ${score}/${totalPoints} (${pct}%)` })
-      navigate(-1)
     } catch (e: any) {
       toast({ title: 'Erreur', description: e.message, variant: 'destructive' })
     } finally {
@@ -137,23 +142,51 @@ export default function TakeQuiz() {
               <CardContent>
                 <RadioGroup
                   value={answers[q.id] != null ? String(answers[q.id]) : undefined}
-                  onValueChange={(v) => setAnswers(prev => ({ ...prev, [q.id]: Number(v) }))}
+                  onValueChange={(v) => { if (!submitted) setAnswers(prev => ({ ...prev, [q.id]: Number(v) })) }}
                 >
-                  {Array.from({ length: 4 }).map((_, oi) => (
-                    <div key={oi} className="flex items-center space-x-2 py-1">
-                      <RadioGroupItem id={`${q.id}-${oi}`} value={String(oi)} />
-                      <Label htmlFor={`${q.id}-${oi}`}>{(Array.isArray(q.options) ? q.options[oi] : undefined) ?? `Option ${oi+1}`}</Label>
-                    </div>
-                  ))}
+                  {Array.from({ length: 4 }).map((_, oi) => {
+                    const isChosen = answers[q.id] === oi
+                    const isCorrect = q.correct_answer === oi
+                    const highlight = submitted ? (isCorrect ? 'text-green-700' : (isChosen ? 'text-red-700' : '')) : ''
+                    return (
+                      <div key={oi} className={`flex items-center space-x-2 py-1 ${highlight}`}>
+                        <RadioGroupItem id={`${q.id}-${oi}`} value={String(oi)} disabled={submitted} />
+                        <Label htmlFor={`${q.id}-${oi}`}>
+                          {(Array.isArray(q.options) ? q.options[oi] : undefined) ?? `Option ${oi+1}`}
+                          {submitted && isCorrect && <span className="ml-2 text-xs text-green-700">(Bonne réponse)</span>}
+                          {submitted && isChosen && !isCorrect && <span className="ml-2 text-xs text-red-700">(Votre réponse)</span>}
+                          {submitted && isChosen && isCorrect && <span className="ml-2 text-xs text-green-700">(Votre réponse correcte)</span>}
+                        </Label>
+                      </div>
+                    )
+                  })}
                 </RadioGroup>
+                {submitted && answers[q.id] != null && answers[q.id] !== q.correct_answer && (
+                  <div className="mt-2 text-sm">
+                    <span className="text-muted-foreground">Bonne réponse: </span>
+                    <span className="font-medium">{(Array.isArray(q.options) ? q.options[q.correct_answer] : `Option ${q.correct_answer+1}`) ?? `Option ${q.correct_answer+1}`}</span>
+                  </div>
+                )}
               </CardContent>
             </Card>
           ))}
           {qs.length===0 && <div className="text-sm text-muted-foreground">Aucune question pour ce quiz.</div>}
         </div>
 
-        <div className="flex justify-end">
-          <Button onClick={submit} disabled={submitting || qs.length===0}>{submitting ? 'Envoi...' : 'Soumettre'}</Button>
+        <div className="flex items-center justify-between">
+          {submitted && (
+            <div className="text-sm">
+              <span className="font-medium mr-2">Résultat:</span>
+              <span className={passed ? 'text-green-700' : 'text-red-700'}>{scorePct}% {passed ? '(réussi)' : '(échoué)'}</span>
+            </div>
+          )}
+          <div className="flex gap-2">
+            {!submitted ? (
+              <Button onClick={submit} disabled={submitting || qs.length===0}>{submitting ? 'Envoi...' : 'Soumettre'}</Button>
+            ) : (
+              <Button variant="outline" onClick={() => navigate(-1)}>Terminer</Button>
+            )}
+          </div>
         </div>
       </div>
     </Layout>
