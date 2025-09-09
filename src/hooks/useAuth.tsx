@@ -87,27 +87,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
           last_seen: new Date().toISOString(),
         }, { onConflict: 'profile_id,device_id' })
 
-      // Max devices: utiliser une valeur par défaut locale (2). Si vous ajoutez la colonne plus tard,
-      // vous pourrez la lire ici. Pour l'instant, éviter les erreurs 400 dues à une colonne inexistante.
-      const maxDevices = 2
-
-      // Count devices
-      const { data: devices } = await (supabase as any)
-        .from('user_devices')
-        .select('device_id, last_seen')
-        .eq('profile_id', prof.id)
-      const deviceCount = (devices?.length ?? 0)
-
-      // Enforce: if current device is new and we exceed limit, sign out
-      // We already upserted current device, so enforcement just checks count
-      if (deviceCount > maxDevices) {
-        toast({
-          title: 'Trop d\'appareils connectés',
-          description: `Limite autorisée: ${maxDevices}. Déconnexion effectuée. Veuillez vous reconnecter sur l\'appareil souhaité.`,
-          variant: 'destructive'
-        })
-        await supabase.auth.signOut()
-      }
+      // Suppression de la limitation d'appareils: on conserve uniquement l'enregistrement/heartbeat.
     } catch (_) {
       // en cas d'erreur, ne pas bloquer la navigation
     }
