@@ -417,109 +417,7 @@ if (typeof window !== 'undefined') {
     }
   }, [user?.id])
 
-  const signIn = async (email: string, password: string) => {
-try {
-  const { error } = await supabase.auth.signInWithPassword({
-    email,
-    password,
-  })
   
-  if (error) {
-    toast({
-      title: "Erreur de connexion",
-      description: error.message,
-      variant: "destructive"
-    })
-  } else {
-    toast({
-      title: "Connexion réussie",
-      description: "Vous êtes maintenant connecté"
-    })
-  }
-  
-  return { error }
-} catch (error) {
-  return { error }
-}
-}
-
-const signUp = async (email: string, password: string, firstName: string, lastName: string, phone?: string | null) => {
-try {
-  const redirectUrl = `${window.location.origin}/`
-  
-  const { error } = await supabase.auth.signUp({
-    email,
-    password,
-    options: {
-      emailRedirectTo: redirectUrl,
-      data: {
-        first_name: firstName,
-        last_name: lastName,
-        phone: phone ?? null,
-      }
-    }
-  })
-  
-  if (error) {
-    toast({
-      title: "Erreur d'inscription",
-      description: error.message,
-      variant: "destructive"
-    })
-  } else {
-    toast({
-      title: "Inscription réussie",
-      description: "Vérifiez votre email pour confirmer votre compte"
-    })
-  }
-  
-  return { error }
-} catch (error) {
-  return { error }
-}
-}
-
-const signOut = async () => {
-try {
-  await supabase.auth.signOut()
-  toast({
-    title: "Déconnexion",
-    description: "Vous avez été déconnecté"
-  })
-} catch (error) {
-  console.error('Error signing out:', error)
-}
-}
-
-const updateProfile = async (updates: Partial<Profile>) => {
-try {
-  if (!user) throw new Error('No user logged in')
-  
-  const { error } = await supabase
-    .from('profiles')
-    .update(updates)
-    .eq('user_id', user.id)
-
-  if (error) throw error
-  
-  // Refresh profile
-  await fetchProfile(user.id)
-  
-  toast({
-    title: "Profil mis à jour",
-    description: "Vos informations ont été mises à jour"
-  })
-  
-  return { error: null }
-} catch (error) {
-  toast({
-    title: "Erreur",
-    description: "Impossible de mettre à jour le profil",
-    variant: "destructive"
-  })
-  return { error }
-}
-}
 
 const resetPassword = async (email: string) => {
 try {
@@ -546,17 +444,8 @@ const value = {
 }
 
 return (
-  <AuthContext.Provider value={{
-    user,
-    session,
-    profile,
-    loading,
-    signIn,
-    signUp,
-    signOut,
-    updateProfile,
-    resetPassword,
-  }}>
+  <AuthContext.Provider value={value}>
     {children}
   </AuthContext.Provider>
 )
+}

@@ -288,7 +288,7 @@ export default function Auth() {
               </TabsContent>
             </Tabs>
           </Card>
-
+        )}
           {/* Features */}
         <div className="grid grid-cols-3 gap-4 text-center">
           <div className="space-y-2">
