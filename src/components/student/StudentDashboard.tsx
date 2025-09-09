@@ -17,6 +17,7 @@ interface StudentStats {
   completedCourses: number
   totalWatchTime: number
   certificates: number
+  averageProgress: number
 }
 
 interface Course {
@@ -40,7 +41,8 @@ export default function StudentDashboard() {
     enrolledCourses: 0,
     completedCourses: 0,
     totalWatchTime: 0,
-    certificates: 0
+    certificates: 0,
+    averageProgress: 0
   })
   const [enrolledCourses, setEnrolledCourses] = useState<Course[]>([])
   const [recommendedCourses, setRecommendedCourses] = useState<Course[]>([])
@@ -156,6 +158,8 @@ export default function StudentDashboard() {
 
       // Calculate stats
       const completedCount = formattedEnrolled.filter(c => c.progress >= 100).length
+      const sumProgress = formattedEnrolled.reduce((acc, c) => acc + (c.progress || 0), 0)
+      const averageProgress = formattedEnrolled.length > 0 ? Math.round(sumProgress / formattedEnrolled.length) : 0
 
       // Calcul du temps d'étude pour le mois courant
       const startOfMonth = new Date()
@@ -201,7 +205,8 @@ export default function StudentDashboard() {
         enrolledCourses: formattedEnrolled.length,
         completedCourses: completedCount,
         totalWatchTime: monthlyHours,
-        certificates: completedCount
+        certificates: completedCount,
+        averageProgress
       })
 
     } catch (error) {
@@ -296,7 +301,7 @@ export default function StudentDashboard() {
             </CardHeader>
             <CardContent>
               <div className="text-2xl font-bold">
-                {loading ? '...' : stats.enrolledCourses > 0 ? Math.round((stats.completedCourses / stats.enrolledCourses) * 100) : 0}%
+                {loading ? '...' : stats.averageProgress}%
               </div>
               <p className="text-xs text-muted-foreground">
                 {t('student.stats.progress.subtitle')}
