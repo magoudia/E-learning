@@ -26,6 +26,7 @@ import TakeQuiz from "./pages/TakeQuiz";
 import Profile from "./pages/Profile";
 import Checkout from "./pages/Checkout";
 import Notifications from "./pages/Notifications";
+import UpdatePassword from "./pages/UpdatePassword";
 
 const queryClient = new QueryClient();
 
@@ -58,6 +59,7 @@ const App = () => (
             <Route path="/checkout" element={<RequireAuth><Checkout /></RequireAuth>} />
             <Route path="/checkout/success" element={<RequireAuth><Checkout success /></RequireAuth>} />
             <Route path="/checkout/cancel" element={<RequireAuth><Checkout cancel /></RequireAuth>} />
+            <Route path="/update-password" element={<UpdatePassword />} />
             {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
             <Route path="*" element={<NotFound />} />
           </Routes>

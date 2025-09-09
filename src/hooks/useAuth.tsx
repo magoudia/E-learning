@@ -24,6 +24,7 @@ interface AuthContextType {
   signUp: (email: string, password: string, firstName: string, lastName: string, phone?: string | null) => Promise<{ error: any }>
   signOut: () => Promise<void>
   updateProfile: (updates: Partial<Profile>) => Promise<{ error: any }>
+  resetPassword: (email: string) => Promise<{ error: any }>
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined)
@@ -372,7 +373,180 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
     }
   }
 
-  const value = {
+  // Configuration de l'intervalle pour la mise à jour de la présence
+  useEffect(() => {
+    if (!user?.id) return
+
+    const tick = async () => {
+      try {
+        await heartbeatUpdateLastSeen(user.id)
+      } catch (error) {
+        console.error('Error in heartbeat:', error)
+      }
+    }
+
+    // Exécuter immédiatement
+    tick()
+
+    // Configurer l'intervalle
+    const interval = setInterval(tick, 2 * 60 * 1000) // toutes les 2 minutes
+
+const onVisibilityChange = () => {
+  try {
+    if (document.visibilityState === 'visible') tick()
+  } catch {}
+}
+const onBeforeUnload = () => {
+  try { tick() } catch {}
+}
+if (typeof document !== 'undefined') {
+  document.addEventListener('visibilitychange', onVisibilityChange)
+}
+if (typeof window !== 'undefined') {
+  window.addEventListener('beforeunload', onBeforeUnload)
+}
+
+    return () => {
+      clearInterval(interval)
+      if (typeof document !== 'undefined') {
+        document.removeEventListener('visibilitychange', onVisibilityChange)
+      }
+      if (typeof window !== 'undefined') {
+        window.removeEventListener('beforeunload', onBeforeUnload)
+      }
+    }
+  }, [user?.id])
+
+  const signIn = async (email: string, password: string) => {
+try {
+  const { error } = await supabase.auth.signInWithPassword({
+    email,
+    password,
+  })
+  
+  if (error) {
+    toast({
+      title: "Erreur de connexion",
+      description: error.message,
+      variant: "destructive"
+    })
+  } else {
+    toast({
+      title: "Connexion réussie",
+      description: "Vous êtes maintenant connecté"
+    })
+  }
+  
+  return { error }
+} catch (error) {
+  return { error }
+}
+}
+
+const signUp = async (email: string, password: string, firstName: string, lastName: string, phone?: string | null) => {
+try {
+  const redirectUrl = `${window.location.origin}/`
+  
+  const { error } = await supabase.auth.signUp({
+    email,
+    password,
+    options: {
+      emailRedirectTo: redirectUrl,
+      data: {
+        first_name: firstName,
+        last_name: lastName,
+        phone: phone ?? null,
+      }
+    }
+  })
+  
+  if (error) {
+    toast({
+      title: "Erreur d'inscription",
+      description: error.message,
+      variant: "destructive"
+    })
+  } else {
+    toast({
+      title: "Inscription réussie",
+      description: "Vérifiez votre email pour confirmer votre compte"
+    })
+  }
+  
+  return { error }
+} catch (error) {
+  return { error }
+}
+}
+
+const signOut = async () => {
+try {
+  await supabase.auth.signOut()
+  toast({
+    title: "Déconnexion",
+    description: "Vous avez été déconnecté"
+  })
+} catch (error) {
+  console.error('Error signing out:', error)
+}
+}
+
+const updateProfile = async (updates: Partial<Profile>) => {
+try {
+  if (!user) throw new Error('No user logged in')
+  
+  const { error } = await supabase
+    .from('profiles')
+    .update(updates)
+    .eq('user_id', user.id)
+
+  if (error) throw error
+  
+  // Refresh profile
+  await fetchProfile(user.id)
+  
+  toast({
+    title: "Profil mis à jour",
+    description: "Vos informations ont été mises à jour"
+  })
+  
+  return { error: null }
+} catch (error) {
+  toast({
+    title: "Erreur",
+    description: "Impossible de mettre à jour le profil",
+    variant: "destructive"
+  })
+  return { error }
+}
+}
+
+const resetPassword = async (email: string) => {
+try {
+  const { error } = await supabase.auth.resetPasswordForEmail(email, {
+    redirectTo: `${window.location.origin}/update-password`,
+  })
+  return { error }
+} catch (error) {
+  console.error('Error resetting password:', error)
+  return { error }
+}
+}
+
+const value = {
+  user,
+  session,
+  profile,
+  loading,
+  signIn,
+  signUp,
+  signOut,
+  updateProfile,
+  resetPassword,
+}
+
+return (
+  <AuthContext.Provider value={{
     user,
     session,
     profile,
@@ -380,8 +554,9 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
     signIn,
     signUp,
     signOut,
-    updateProfile
-  }
-
-  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
-}
+    updateProfile,
+    resetPassword,
+  }}>
+    {children}
+  </AuthContext.Provider>
+)

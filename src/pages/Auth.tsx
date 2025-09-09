@@ -1,19 +1,54 @@
 import { useState } from 'react'
-import { Navigate, useLocation } from 'react-router-dom'
+import { Navigate, useLocation, useNavigate } from 'react-router-dom'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '@/components/ui/card'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { useAuth } from '@/hooks/useAuth'
+import { useToast } from '@/hooks/use-toast'
 import { BookOpen, Users, GraduationCap } from 'lucide-react'
 
 export default function Auth() {
-  const { user, signIn, signUp, loading } = useAuth()
+  const { user, signIn, signUp, loading, resetPassword } = useAuth()
   const [isLoading, setIsLoading] = useState(false)
+  const [showResetPassword, setShowResetPassword] = useState(false)
+  const [resetEmail, setResetEmail] = useState('')
+  const [resetSent, setResetSent] = useState(false)
   const location = useLocation()
   const rawFrom = (location.state as any)?.from
   const from = typeof rawFrom === 'string' ? rawFrom : (rawFrom?.pathname ?? '/dashboard')
+  const { toast } = useToast()
+
+  const handleResetPassword = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!resetEmail) {
+      toast({
+        title: 'Erreur',
+        description: 'Veuillez entrer votre adresse email',
+        variant: 'destructive'
+      })
+      return
+    }
+
+    setIsLoading(true)
+    const { error } = await resetPassword(resetEmail)
+    setIsLoading(false)
+
+    if (error) {
+      toast({
+        title: 'Erreur',
+        description: error.message || 'Une erreur est survenue lors de l\'envoi de l\'email de réinitialisation',
+        variant: 'destructive'
+      })
+    } else {
+      setResetSent(true)
+      toast({
+        title: 'Email envoyé',
+        description: 'Un lien de réinitialisation a été envoyé à votre adresse email.'
+      })
+    }
+  }
 
   // Redirect if already authenticated (back to the original route if any)
   if (user && !loading) {
@@ -69,15 +104,71 @@ export default function Auth() {
           <p className="text-muted-foreground mt-2">Plateforme d'apprentissage en ligne</p>
         </div>
 
-        {/* Auth Card */}
-        <Card>
-          <CardHeader>
-            <CardTitle>Accès à la plateforme</CardTitle>
-            <CardDescription>
-              Connectez-vous ou créez un compte pour accéder aux cours
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
+        {showResetPassword ? (
+          <Card>
+            <CardHeader>
+              <CardTitle>Réinitialisation du mot de passe</CardTitle>
+              <CardDescription>
+                {resetSent 
+                  ? 'Vérifiez votre boîte mail pour le lien de réinitialisation.'
+                  : 'Entrez votre adresse email pour recevoir un lien de réinitialisation.'
+                }
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              {!resetSent ? (
+                <form onSubmit={handleResetPassword} className="space-y-4">
+                  <div className="space-y-2">
+                    <Label htmlFor="reset-email">Email</Label>
+                    <Input
+                      id="reset-email"
+                      type="email"
+                      placeholder="votre@email.com"
+                      value={resetEmail}
+                      onChange={(e) => setResetEmail(e.target.value)}
+                      required
+                    />
+                  </div>
+                  <div className="flex flex-col space-y-2">
+                    <Button type="submit" className="w-full" disabled={isLoading}>
+                      {isLoading ? 'Envoi en cours...' : 'Envoyer le lien de réinitialisation'}
+                    </Button>
+                    <Button 
+                      type="button" 
+                      variant="outline" 
+                      className="w-full"
+                      onClick={() => {
+                        setShowResetPassword(false)
+                        setResetSent(false)
+                        setResetEmail('')
+                      }}
+                    >
+                      Retour à la connexion
+                    </Button>
+                  </div>
+                </form>
+              ) : (
+                <div className="space-y-4">
+                  <div className="p-4 bg-green-50 text-green-700 rounded-md">
+                    Si un compte correspond à cette adresse email, vous recevrez un lien pour réinitialiser votre mot de passe.
+                  </div>
+                  <Button 
+                    type="button" 
+                    className="w-full"
+                    onClick={() => {
+                      setShowResetPassword(false)
+                      setResetSent(false)
+                      setResetEmail('')
+                    }}
+                  >
+                    Retour à la connexion
+                  </Button>
+                </div>
+              )}
+            </CardContent>
+          </Card>
+        ) : (
+          <Card>
             <Tabs defaultValue="signin" className="w-full">
               <TabsList className="grid w-full grid-cols-2">
                 <TabsTrigger value="signin">Connexion</TabsTrigger>
@@ -106,13 +197,24 @@ export default function Auth() {
                       required
                     />
                   </div>
-                  <Button 
-                    type="submit" 
-                    className="w-full"
-                    disabled={isLoading}
-                  >
-                    {isLoading ? 'Connexion...' : 'Se connecter'}
-                  </Button>
+                  <div className="space-y-4">
+                    <Button 
+                      type="submit" 
+                      className="w-full"
+                      disabled={isLoading}
+                    >
+                      {isLoading ? 'Connexion...' : 'Se connecter'}
+                    </Button>
+                    <div className="text-center">
+                      <button 
+                        type="button" 
+                        className="text-sm text-primary hover:underline"
+                        onClick={() => setShowResetPassword(true)}
+                      >
+                        Mot de passe oublié ?
+                      </button>
+                    </div>
+                  </div>
                 </form>
               </TabsContent>
               
@@ -185,10 +287,9 @@ export default function Auth() {
                 </form>
               </TabsContent>
             </Tabs>
-          </CardContent>
-        </Card>
+          </Card>
 
-        {/* Features */}
+          {/* Features */}
         <div className="grid grid-cols-3 gap-4 text-center">
           <div className="space-y-2">
             <BookOpen className="h-8 w-8 mx-auto text-primary" />
