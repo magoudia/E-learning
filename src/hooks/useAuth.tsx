@@ -172,6 +172,15 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
       async (event, session) => {
         setSession(session)
         setUser(session?.user ?? null)
+        // Si retour depuis l'email de récupération, forcer la navigation vers la page de MAJ mot de passe
+        if (event === 'PASSWORD_RECOVERY') {
+          try {
+            if (typeof window !== 'undefined' && window.location.pathname !== '/update-password') {
+              window.location.assign('/update-password')
+              return
+            }
+          } catch {}
+        }
         
         if (session?.user) {
           setTimeout(() => {

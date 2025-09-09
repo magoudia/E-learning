@@ -16,27 +16,21 @@ export default function UpdatePassword() {
   const [searchParams] = useSearchParams()
   const navigate = useNavigate()
   const { toast } = useToast()
+  const [invalidLink, setInvalidLink] = useState(false)
 
   useEffect(() => {
-    // Supabase place les paramètres de récupération dans le fragment (#) et établit une session.
-    // On autorise la page à se charger même si user n'est pas encore dispo; l'écouteur dans useAuth
-    // mettra la session à jour peu après la redirection depuis l'email.
-    // Si l'utilisateur a navigué ici sans session après un court délai, on le redirige.
-    let timeout: number | undefined
-    if (!user && !session) {
-      timeout = window.setTimeout(() => {
-        if (!supabase.auth) return
-        supabase.auth.getSession().then(({ data }) => {
-          if (!data.session) {
-            navigate('/auth')
-          }
-        })
-      }, 1500)
-    }
-    return () => {
-      if (timeout) window.clearTimeout(timeout)
-    }
-  }, [user, session, navigate])
+    // Vérifier si une session de récupération est bien active; sinon, afficher un message d'erreur.
+    let cancelled = false
+    supabase.auth.getSession().then(({ data }) => {
+      if (cancelled) return
+      if (!data.session && !user && !session) {
+        setInvalidLink(true)
+      }
+    }).catch(() => {
+      if (!cancelled) setInvalidLink(true)
+    })
+    return () => { cancelled = true }
+  }, [user, session])
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -95,11 +89,23 @@ export default function UpdatePassword() {
           <CardHeader>
             <CardTitle>Réinitialiser votre mot de passe</CardTitle>
             <CardDescription>
-              Entrez votre nouveau mot de passe ci-dessous
+              {invalidLink
+                ? 'Lien invalide ou expiré. Veuillez redemander un email de réinitialisation.'
+                : 'Entrez votre nouveau mot de passe ci-dessous'}
             </CardDescription>
           </CardHeader>
           <CardContent>
-            <form onSubmit={handleSubmit} className="space-y-4">
+            {invalidLink ? (
+              <div className="space-y-4">
+                <div className="p-4 rounded-md bg-red-50 text-red-700">
+                  Le lien de réinitialisation n’est pas valide ou a expiré. Pour des raisons de sécurité, les liens de récupération sont temporaires.
+                </div>
+                <Button type="button" className="w-full" onClick={() => navigate('/auth')}>
+                  Retour à la page d’authentification
+                </Button>
+              </div>
+            ) : (
+              <form onSubmit={handleSubmit} className="space-y-4">
               <div className="space-y-2">
                 <Label htmlFor="password">Nouveau mot de passe</Label>
                 <Input
@@ -131,7 +137,8 @@ export default function UpdatePassword() {
               >
                 {loading ? 'Mise à jour en cours...' : 'Mettre à jour le mot de passe'}
               </Button>
-            </form>
+              </form>
+            )}
           </CardContent>
         </Card>
       </div>
