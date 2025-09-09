@@ -156,11 +156,51 @@ export default function StudentDashboard() {
 
       // Calculate stats
       const completedCount = formattedEnrolled.filter(c => c.progress >= 100).length
+
+      // Calcul du temps d'étude pour le mois courant
+      const startOfMonth = new Date()
+      startOfMonth.setDate(1)
+      startOfMonth.setHours(0, 0, 0, 0)
+      const startIso = startOfMonth.toISOString()
+      const startNext = new Date(startOfMonth)
+      startNext.setMonth(startNext.getMonth() + 1)
+      const nextIso = startNext.toISOString()
+
+      // 1) Essayer via la vue agrégée monthly_study_time (si migration appliquée)
+      let monthlySeconds = 0
+      try {
+        const { data: agg, error: aggErr } = await (supabase as any)
+          .from('monthly_study_time')
+          .select('total_seconds')
+          .eq('student_id', profile.id)
+          .gte('month', startIso)
+          .lt('month', nextIso)
+          .maybeSingle()
+        if (!aggErr && agg?.total_seconds != null) {
+          monthlySeconds = Number(agg.total_seconds) || 0
+        } else {
+          throw aggErr || new Error('no_agg')
+        }
+      } catch {
+        // 2) Fallback: calcul côté client sur lesson_progress
+        const { data: lpForMonth } = await supabase
+          .from('lesson_progress')
+          .select('watch_time_seconds, last_visited_at, completed_at')
+          .eq('student_id', profile.id)
+        monthlySeconds = (lpForMonth || []).reduce((acc: number, row: any) => {
+          const lastVisited = row.last_visited_at ? new Date(row.last_visited_at) : null
+          const completedAt = row.completed_at ? new Date(row.completed_at) : null
+          const inMonth = (lastVisited && lastVisited >= startOfMonth) || (completedAt && completedAt >= startOfMonth)
+          return inMonth ? acc + (Number(row.watch_time_seconds) || 0) : acc
+        }, 0)
+      }
+
+      const monthlyHours = Math.floor(monthlySeconds / 3600)
       
       setStats({
         enrolledCourses: formattedEnrolled.length,
         completedCourses: completedCount,
-        totalWatchTime: Math.floor(Math.random() * 50), // Placeholder
+        totalWatchTime: monthlyHours,
         certificates: completedCount
       })
 
