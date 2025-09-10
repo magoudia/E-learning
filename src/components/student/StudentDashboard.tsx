@@ -60,41 +60,111 @@ export default function StudentDashboard() {
     try {
       if (!profile?.id) return
 
-      // Fetch enrollments with course details
-      const { data: enrollments } = await supabase
-        .from('enrollments')
-        .select(`
-          *,
-          courses!inner(
-            id,
-            title,
-            description,
-            thumbnail_url,
-            duration_hours,
-            level,
-            profiles!instructor_id(first_name, last_name),
-            categories(name)
-          )
-        `)
-        .eq('user_id', profile.id)
+      // Étape 1: Récupérer les inscriptions minimalistes pour éviter les erreurs 400
+      let enrollments: any[] | null = null
+      let enrollErr: any = null
+      try {
+        const res = await supabase
+          .from('enrollments')
+          .select('id, course_id')
+          .eq('user_id', profile.id)
+        enrollments = res.data
+        enrollErr = res.error
+      } catch (e) {
+        enrollErr = e
+      }
+      if (enrollErr) {
+        console.error('Erreur chargement inscriptions étudiant:', enrollErr)
+        toast({ title: t('common.error'), description: enrollErr.message })
+      }
+      if (!enrollments || enrollments.length === 0) {
+        // Aucune inscription trouvée pour ce profil
+        setEnrolledCourses([])
+        setStats((s) => ({ ...s, enrolledCourses: 0, completedCourses: 0, averageProgress: 0 }))
+        return
+      }
 
-      // Format enrolled courses
-      const formattedEnrolled = enrollments?.map(enrollment => ({
-        id: enrollment.courses.id,
-        title: enrollment.courses.title,
-        description: enrollment.courses.description,
-        thumbnail_url: enrollment.courses.thumbnail_url,
-        progress: enrollment.progress || 0,
-        instructor_name: `${enrollment.courses.profiles?.first_name || ''} ${enrollment.courses.profiles?.last_name || ''}`.trim(),
-        category_name: enrollment.courses.categories?.name || '',
-        duration_hours: enrollment.courses.duration_hours,
-        level: enrollment.courses.level
-      })) || []
+      // Étape 2: Récupérer les détails des cours en une seconde requête
+      const courseIds = (enrollments || []).map(e => e.course_id).filter(Boolean)
+      let coursesMap: Record<string, any> = {}
+      if (courseIds.length > 0) {
+        const { data: coursesRes, error: coursesErr } = await supabase
+          .from('courses')
+          .select('id, title, description, thumbnail_url, duration_hours, level')
+          .in('id', courseIds)
+        if (coursesErr) {
+          console.error('Erreur chargement cours:', coursesErr)
+          toast({ title: t('common.error'), description: coursesErr.message })
+        }
+        coursesMap = (coursesRes || []).reduce((acc: Record<string, any>, c: any) => {
+          acc[c.id] = c
+          return acc
+        }, {})
+      }
 
-      setEnrolledCourses(formattedEnrolled)
+      // Construire la liste des cours inscrits (sans progress issu d'enrollments)
+      const formattedEnrolled = (enrollments || []).map((en) => {
+        const c = coursesMap[en.course_id]
+        return {
+          id: c?.id ?? en.course_id,
+          title: c?.title ?? '',
+          description: c?.description ?? '',
+          thumbnail_url: c?.thumbnail_url ?? '',
+          progress: 0, // sera enrichi dynamiquement plus bas
+          instructor_name: '',
+          category_name: '',
+          duration_hours: c?.duration_hours ?? 0,
+          level: c?.level ?? 'beginner'
+        }
+      })
+
+      // Calculer la progression dynamique par cours à partir des leçons complétées
+      let enrichedEnrolled = formattedEnrolled
+      if (formattedEnrolled.length > 0 && profile?.id) {
+        const courseIds = formattedEnrolled.map(c => c.id)
+        // Total de leçons par cours
+        const { data: allLessons, error: lessonsErr } = await supabase
+          .from('lessons')
+          .select('id, modules:module_id(course_id)')
+          .in('modules.course_id', courseIds as any)
+        if (lessonsErr) {
+          console.error('Erreur chargement lessons:', lessonsErr)
+        }
+        const totalLessonsByCourse: Record<string, number> = {}
+        ;(allLessons || []).forEach((row: any) => {
+          const cid = row?.modules?.course_id
+          if (cid) totalLessonsByCourse[cid] = (totalLessonsByCourse[cid] || 0) + 1
+        })
+        // Leçons complétées pour l'étudiant, par cours
+        const { data: completedRows, error: completedErr } = await supabase
+          .from('lesson_progress')
+          .select('lesson_id, completed, lessons:lesson_id(id, modules:module_id(course_id))')
+          .eq('student_id', profile.id)
+          .eq('completed', true)
+        if (completedErr) {
+          console.error('Erreur chargement lesson_progress complétés:', completedErr)
+        }
+        const completedByCourse: Record<string, number> = {}
+        ;(completedRows || []).forEach((row: any) => {
+          const cid = row?.lessons?.modules?.course_id
+          if (cid && courseIds.includes(cid)) {
+            completedByCourse[cid] = (completedByCourse[cid] || 0) + 1
+          }
+        })
+        const progressByCourse: Record<string, number> = {}
+        courseIds.forEach((cid) => {
+          const total = totalLessonsByCourse[cid] || 0
+          const done = completedByCourse[cid] || 0
+          const pct = total > 0 ? Math.round((done / total) * 100) : 0
+          progressByCourse[cid] = pct
+        })
+        enrichedEnrolled = formattedEnrolled.map(c => ({ ...c, progress: progressByCourse[c.id] ?? c.progress }))
+      }
+
+      setEnrolledCourses(enrichedEnrolled)
 
       // Fetch last visited lesson per enrolled course (if any)
-      if (formattedEnrolled.length > 0 && profile?.id) {
+      if (enrichedEnrolled.length > 0 && profile?.id) {
         try {
           const { data: lp } = await supabase
             .from('lesson_progress')
@@ -157,9 +227,15 @@ export default function StudentDashboard() {
       setRecommendedCourses(formattedRecommended)
 
       // Calculate stats
-      const completedCount = formattedEnrolled.filter(c => c.progress >= 100).length
-      const sumProgress = formattedEnrolled.reduce((acc, c) => acc + (c.progress || 0), 0)
-      const averageProgress = formattedEnrolled.length > 0 ? Math.round(sumProgress / formattedEnrolled.length) : 0
+      const completedCount = enrichedEnrolled.filter(c => c.progress >= 100).length
+      // Moyenne pondérée par la durée du cours (heures)
+      const { weightedSum, totalWeight } = enrichedEnrolled.reduce((acc, c) => {
+        const w = typeof c.duration_hours === 'number' && c.duration_hours > 0 ? c.duration_hours : 1
+        acc.weightedSum += (c.progress || 0) * w
+        acc.totalWeight += w
+        return acc
+      }, { weightedSum: 0, totalWeight: 0 })
+      const averageProgress = totalWeight > 0 ? Math.round(weightedSum / totalWeight) : 0
 
       // Calcul du temps d'étude pour le mois courant
       const startOfMonth = new Date()
@@ -197,6 +273,47 @@ export default function StudentDashboard() {
           const inMonth = (lastVisited && lastVisited >= startOfMonth) || (completedAt && completedAt >= startOfMonth)
           return inMonth ? acc + (Number(row.watch_time_seconds) || 0) : acc
         }, 0)
+      }
+
+      // Fallback supplémentaire: si aucun watch_time_seconds, estimer via la durée des leçons complétées ce mois-ci
+      if (!monthlySeconds) {
+        try {
+          const { data: completedThisMonth } = await supabase
+            .from('lesson_progress')
+            .select('completed_at, lessons:lesson_id(id, duration_minutes)')
+            .eq('student_id', profile.id)
+            .eq('completed', true)
+
+          const sumMinutes = (completedThisMonth || []).reduce((acc: number, row: any) => {
+            const completedAt = row.completed_at ? new Date(row.completed_at) : null
+            if (completedAt && completedAt >= startOfMonth) {
+              const m = Number(row.lessons?.duration_minutes) || 0
+              return acc + m
+            }
+            return acc
+          }, 0)
+          monthlySeconds = Math.floor(sumMinutes * 60)
+        } catch {}
+      }
+
+      // Fallback 3: si toujours 0, estimer via les leçons simplement visitées ce mois-ci (last_visited_at)
+      if (!monthlySeconds) {
+        try {
+          const { data: visitedThisMonth } = await supabase
+            .from('lesson_progress')
+            .select('last_visited_at, lessons:lesson_id(id, duration_minutes)')
+            .eq('student_id', profile.id)
+
+          const sumVisitedMinutes = (visitedThisMonth || []).reduce((acc: number, row: any) => {
+            const lastVisited = row.last_visited_at ? new Date(row.last_visited_at) : null
+            if (lastVisited && lastVisited >= startOfMonth) {
+              const m = Number(row.lessons?.duration_minutes) || 0
+              return acc + m
+            }
+            return acc
+          }, 0)
+          monthlySeconds = Math.floor(sumVisitedMinutes * 60)
+        } catch {}
       }
 
       const monthlyHours = Math.floor(monthlySeconds / 3600)
@@ -258,7 +375,7 @@ export default function StudentDashboard() {
           <Card>
             <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
               <CardTitle className="text-sm font-medium">{t('student.stats.enrolled.title')}</CardTitle>
-              <BookOpen className="h-4 w-4 text-muted-foreground" />
+              <BookOpen className="h-4 w-4 text-indigo-600" />
             </CardHeader>
             <CardContent>
               <div className="text-2xl font-bold">{loading ? '...' : stats.enrolledCourses}</div>
@@ -271,7 +388,7 @@ export default function StudentDashboard() {
           <Card>
             <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
               <CardTitle className="text-sm font-medium">{t('student.stats.completed.title')}</CardTitle>
-              <Award className="h-4 w-4 text-muted-foreground" />
+              <Award className="h-4 w-4 text-emerald-600" />
             </CardHeader>
             <CardContent>
               <div className="text-2xl font-bold">{loading ? '...' : stats.completedCourses}</div>
@@ -284,7 +401,7 @@ export default function StudentDashboard() {
           <Card>
             <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
               <CardTitle className="text-sm font-medium">{t('student.stats.studyTime.title')}</CardTitle>
-              <Clock className="h-4 w-4 text-muted-foreground" />
+              <Clock className="h-4 w-4 text-amber-600" />
             </CardHeader>
             <CardContent>
               <div className="text-2xl font-bold">{loading ? '...' : stats.totalWatchTime}h</div>
@@ -297,14 +414,14 @@ export default function StudentDashboard() {
           <Card>
             <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
               <CardTitle className="text-sm font-medium">{t('student.stats.progress.title')}</CardTitle>
-              <Star className="h-4 w-4 text-muted-foreground" />
+              <Star className="h-4 w-4 text-fuchsia-600" />
             </CardHeader>
             <CardContent>
               <div className="text-2xl font-bold">
                 {loading ? '...' : stats.averageProgress}%
               </div>
               <p className="text-xs text-muted-foreground">
-                {t('student.stats.progress.subtitle')}
+                {t('student.stats.progress.subtitle')} — {loading ? '...' : (stats.enrolledCourses > 0 ? Math.round((stats.completedCourses / stats.enrolledCourses) * 100) : 0)}%
               </p>
             </CardContent>
           </Card>
@@ -447,7 +564,7 @@ export default function StudentDashboard() {
                             }
                             try {
                               setEnrollingId(course.id)
-                              const { error } = await supabase.from('enrollments').insert({
+                              const { error } = await (supabase as any).from('enrollments').insert({
                                 user_id: profile.id,
                                 course_id: course.id,
                               })
