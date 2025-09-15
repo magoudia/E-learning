@@ -82,52 +82,97 @@ const Checkout = ({ success, cancel }: Props) => {
   const disabled = !courseId || !amount || !method;
 
   const beginPayment = async () => {
-    // TODO: call Supabase Edge Function to create order and get provider redirect URL.
-    // For now, simulate redirect to success.
-    // navigate(`/checkout/success?orderId=...`)
-    const qs = new URLSearchParams();
-    if (courseId) qs.set('courseId', courseId);
-    if (amount) qs.set('price', String(amount));
-    navigate(`/checkout/success?${qs.toString()}`);
+    setError(null)
+    try {
+      if (!courseId || !amount) {
+        setError('Paramètres manquants pour le paiement.')
+        return
+      }
+      if (!method) {
+        setError('Veuillez choisir un moyen de paiement.')
+        return
+      }
+
+      // Brancher selon le moyen de paiement
+      const endpoint =
+        method === 'card'
+          ? '/api/create-checkout-session'
+          : method === 'wave'
+            ? '/api/create-wave-session'
+            : '/api/create-om-session'
+
+      const payload: any = { courseId, amount }
+      if (method === 'card') {
+        payload.currency = 'xof'
+        payload.userId = profile?.id
+      }
+
+      const res = await fetch(endpoint, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      })
+      if (!res.ok) {
+        const j = await res.json().catch(() => ({}))
+        throw new Error(j?.error || `Erreur serveur (${res.status})`)
+      }
+      const data = (await res.json()) as { url?: string }
+      if (!data.url) throw new Error('URL de redirection Stripe manquante')
+      // Rediriger vers le fournisseur
+      window.location.href = data.url
+    } catch (e: any) {
+      setError(e?.message || 'Impossible de démarrer le paiement.')
+    }
   };
 
   return (
     <div className="max-w-2xl mx-auto p-6">
-      <h1 className="text-2xl font-semibold mb-4">Paiement du cours</h1>
-      <div className="mb-4 text-sm text-gray-600">
-        <div>Course ID: <span className="font-mono">{courseId ?? "?"}</span></div>
-        <div>Montant: <span className="font-semibold">{amount ? `${amount.toLocaleString()} XOF` : "-"}</span></div>
+      <h1 className="text-3xl font-bold mb-2">Paiement du cours</h1>
+      <p className="text-sm text-muted-foreground mb-6">Choisissez votre moyen de paiement préféré et finalisez votre inscription en toute sécurité.</p>
+
+      <div className="mb-6 rounded-lg border bg-white/50 shadow-sm p-4">
+        <div className="text-sm text-gray-600 flex items-center justify-between">
+          <div>Course ID: <span className="font-mono">{courseId ?? "?"}</span></div>
+          <div>Montant: <span className="font-semibold">{amount ? `${amount.toLocaleString()} XOF` : "-"}</span></div>
+        </div>
       </div>
 
-      <h2 className="font-medium mb-2">Choisissez un moyen de paiement</h2>
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-6">
+      <h2 className="font-semibold mb-3">Moyen de paiement</h2>
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-8">
         <button
           onClick={() => setMethod("wave")}
-          className={`border rounded p-4 flex items-center justify-center gap-2 hover:bg-blue-50 ${method === 'wave' ? 'ring-2 ring-blue-500' : ''}`}
+          className={`border rounded-lg p-5 flex flex-col items-center justify-center gap-3 transition hover:shadow ${method === 'wave' ? 'ring-2 ring-blue-500 bg-blue-50' : 'bg-white'}`}
         >
-          <img src="/wave.jpeg" alt="Wave" className="h-6" />
-          <span>Wave</span>
+          <img src="/wave.jpeg" alt="Wave" className="h-8 rounded" />
+          <div className="text-sm font-medium">Wave</div>
+          <div className="text-xs text-gray-500">Mobile Money</div>
         </button>
         <button
           onClick={() => setMethod("om")}
-          className={`border rounded p-4 flex items-center justify-center gap-2 hover:bg-orange-50 ${method === 'om' ? 'ring-2 ring-orange-500' : ''}`}
+          className={`border rounded-lg p-5 flex flex-col items-center justify-center gap-3 transition hover:shadow ${method === 'om' ? 'ring-2 ring-orange-500 bg-orange-50' : 'bg-white'}`}
         >
-          <img src="/OM.png" alt="Orange Money" className="h-6" />
-          <span>Orange Money</span>
+          <img src="/OM.png" alt="Orange Money" className="h-8 rounded" />
+          <div className="text-sm font-medium">Orange Money</div>
+          <div className="text-xs text-gray-500">Mobile Money</div>
         </button>
         <button
           onClick={() => setMethod("card")}
-          className={`border rounded p-4 flex items-center justify-center gap-2 hover:bg-green-50 ${method === 'card' ? 'ring-2 ring-green-500' : ''}`}
+          className={`border rounded-lg p-5 flex flex-col items-center justify-center gap-3 transition hover:shadow ${method === 'card' ? 'ring-2 ring-green-500 bg-green-50' : 'bg-white'}`}
         >
-          <img src="/mixbyyas.jpeg" alt="Carte" className="h-6" />
-          <span>Carte</span>
+          <img src="/mixbyyas.jpeg" alt="Carte" className="h-8 rounded object-cover" />
+          <div className="text-sm font-medium">Carte bancaire</div>
+          <div className="text-xs text-gray-500">Visa, Mastercard</div>
         </button>
       </div>
+
+      {error && (
+        <div className="mb-4 text-sm text-red-600">{error}</div>
+      )}
 
       <button
         disabled={disabled}
         onClick={beginPayment}
-        className={`px-4 py-2 rounded text-white ${disabled ? 'bg-gray-300 cursor-not-allowed' : 'bg-blue-600 hover:bg-blue-700'}`}
+        className={`px-5 py-2.5 rounded-lg text-white shadow ${disabled ? 'bg-gray-300 cursor-not-allowed' : 'bg-blue-600 hover:bg-blue-700'}`}
       >
         Payer maintenant
       </button>
